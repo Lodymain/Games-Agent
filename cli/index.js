@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { listVoices, synthesizeWav } from "../server/tts.js";
 import { listVozzVoices, synthesizeVozzWav } from "../server/vozz-provider.js";
 import { getProviderDefinition } from "../server/providers.js";
-import { createCacheKey, getWavMetadata, wavToMp3 } from "../server/audio.js";
+import { createCacheKey, DEFAULT_MP3_BITRATE, getWavMetadata, normalizeBitrate, wavToMp3 } from "../server/audio.js";
 import { createSpeechPlan } from "../server/token-budget.js";
 import { analyzeScript } from "../server/script-quality.js";
 
@@ -22,6 +22,7 @@ Options:
   --provider <id>       Speech provider: mespeak or vozz-pt (default: mespeak)
   --voice <id>          Voice ID (default: en-us, or clara for vozz-pt)
   --format <wav|mp3>    Output format (default: wav)
+  --bitrate <number>    Standard MP3 CBR bitrate (default: 128)
   --speed <number>      Speed: 80-300 for mespeak, 0.5-2 for vozz-pt
   --pitch <number>      Pitch, 0-99 (default: 50)
   --amplitude <number>  Volume, 0-100 (default: 100)
@@ -39,6 +40,7 @@ Options:
 function parseArguments(argv) {
   const options = {
     format: "wav",
+    bitrate: DEFAULT_MP3_BITRATE,
     provider: "mespeak",
     voice: null,
     speed: null,
@@ -65,6 +67,7 @@ function parseArguments(argv) {
     else if (argument === "--input") options.input = nextValue();
     else if (argument === "--output") options.output = nextValue();
     else if (argument === "--format") options.format = nextValue().toLowerCase();
+    else if (argument === "--bitrate") options.bitrate = Number(nextValue());
     else if (argument === "--provider") options.provider = nextValue().toLowerCase();
     else if (argument === "--voice") options.voice = nextValue();
     else if (argument === "--speed") options.speed = Number(nextValue());
@@ -81,6 +84,9 @@ function parseArguments(argv) {
 
   if (positional.length) options.text = positional.join(" ");
   if (!["wav", "mp3"].includes(options.format)) throw new Error("Format must be wav or mp3.");
+  options.bitrate = options.format === "mp3"
+    ? normalizeBitrate(options.bitrate)
+    : DEFAULT_MP3_BITRATE;
   if (!getProviderDefinition(options.provider)) throw new Error(`Unknown provider: ${options.provider}`);
   if (!options.voice) options.voice = options.provider === "vozz-pt" ? "clara" : "en-us";
   if (options.speed === null) options.speed = options.provider === "vozz-pt" ? 1 : 175;
@@ -121,11 +127,12 @@ async function main() {
     speed: options.speed,
     pitch: options.pitch,
     amplitude: options.amplitude,
+    ...(options.format === "mp3" ? { bitrate: options.bitrate } : {}),
   };
   const wav = options.provider === "vozz-pt"
     ? await synthesizeVozzWav(plan.speechText, settings)
     : synthesizeWav(plan.speechText, settings);
-  const audio = options.format === "mp3" ? await wavToMp3(wav) : wav;
+  const audio = options.format === "mp3" ? await wavToMp3(wav, options.bitrate) : wav;
   const cacheKey = createCacheKey([plan.speechText, settings, options.format]);
   const outputPath =
     options.output || path.join(ROOT, "output", `${cacheKey}.${options.format}`);
@@ -140,6 +147,7 @@ async function main() {
   const metadata = {
     output: outputPath,
     format: options.format,
+    ...(options.format === "mp3" ? { bitrate: options.bitrate } : {}),
     provider: options.provider,
     voice: options.voice,
     bytes: audio.length,

@@ -75,10 +75,10 @@ Generate WAV audio from an argument:
 node cli/index.js "Hello from VoiceForge" --voice en-us --format wav
 ```
 
-Generate MP3 audio from a text file:
+Generate MP3 audio from a text file (the optional bitrate defaults to 128 kbps):
 
 ```bash
-node cli/index.js --input script.txt --format mp3 --output output/narration.mp3
+node cli/index.js --input script.txt --format mp3 --bitrate 160 --output output/narration.mp3
 ```
 
 Read text from standard input and write audio binary to standard output:
@@ -156,7 +156,7 @@ curl -X POST http://localhost:8000/api/synthesize \
   -d '{"text":"Hello from an AI agent.","voice":"en-us","format":"mp3"}'
 ```
 
-The JSON response contains an audio URL, download URL, file size, duration, cache status, provider, speech plan, and quality report.
+The JSON response contains an audio URL, download URL, file size, duration, cache status, provider, speech plan, and quality report. For MP3, `bitrate` accepts standard CBR values from 8 to 320 kbps (default: 128), subject to the audio sample rate, and is included in the cache key.
 
 For raw audio bytes, use `?raw=1` or send an `Accept: audio/*` header:
 
@@ -268,7 +268,7 @@ Example client configuration:
 
 The server exposes:
 
-- `synthesize_speech`, `optimize_speech_text`, and `list_voices` for narration;
+- `synthesize_speech`, `optimize_speech_text`, and `list_voices` for narration (including provider-specific speed, pitch, amplitude, word gap, and MP3 bitrate settings);
 - `mesh.create`, `mesh.grid`, `mesh.transform`, `mesh.stats`, `mesh.export_obj`, and `mesh.export_glb`;
 - `sprite.create`, `sprite.operations`, and `sprite.sheet`;
 - `text.optimize` and `text.quality`;

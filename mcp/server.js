@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { listVoices, synthesizeWav } from "../server/tts.js";
 import { listVozzVoices, synthesizeVozzWav } from "../server/vozz-provider.js";
 import { getProviderDefinition } from "../server/providers.js";
-import { createCacheKey, getWavMetadata, wavToMp3 } from "../server/audio.js";
+import { createCacheKey, DEFAULT_MP3_BITRATE, MP3_BITRATES, getWavMetadata, normalizeBitrate, wavToMp3 } from "../server/audio.js";
 import { createSpeechPlan } from "../server/token-budget.js";
 import { analyzeScript } from "../server/script-quality.js";
 import { executeAgentTool } from "../server/agent-tools.js";
@@ -25,8 +25,11 @@ const TOOLS = [
         provider: { type: "string", enum: ["mespeak", "vozz-pt"], description: "Optional local speech provider." },
         voice: { type: "string", description: "Voice ID, for example en-us, pt, clara, or bruno." },
         format: { type: "string", enum: ["wav", "mp3"] },
-        speed: { type: "number", minimum: 80, maximum: 300 },
+        bitrate: { type: "number", enum: [...MP3_BITRATES], description: "Standard MP3 CBR bitrate in kbps (default: 128); supported values depend on the audio sample rate." },
+        speed: { type: "number", minimum: 0.5, maximum: 300, description: "Provider-specific: 80-300 for mespeak, 0.5-2 for vozz-pt." },
         pitch: { type: "number", minimum: 0, maximum: 99 },
+        amplitude: { type: "number", minimum: 0, maximum: 100 },
+        wordgap: { type: "number", minimum: 0, maximum: 20 },
       },
       required: ["text"],
     },
@@ -90,7 +93,11 @@ async function synthesizeTool(arguments_) {
   if (!text) throw new Error("The text argument is required.");
   if (text.length > 20000) throw new Error("Text must be 20000 characters or fewer.");
 
-  const format = arguments_.format === "mp3" ? "mp3" : "wav";
+  const format = String(arguments_.format || "wav").toLowerCase();
+  if (!["wav", "mp3"].includes(format)) throw new Error("Format must be wav or mp3.");
+  const bitrate = format === "mp3"
+    ? normalizeBitrate(arguments_.bitrate ?? DEFAULT_MP3_BITRATE)
+    : DEFAULT_MP3_BITRATE;
   const provider = String(arguments_.provider || "mespeak");
   if (!getProviderDefinition(provider)) throw new Error(`Unknown speech provider: ${provider}`);
   const isVozz = provider === "vozz-pt";
@@ -104,11 +111,13 @@ async function synthesizeTool(arguments_) {
     speed: arguments_.speed ?? (isVozz ? 1 : 175),
     pitch: arguments_.pitch ?? 50,
     amplitude: arguments_.amplitude ?? 100,
+    wordgap: arguments_.wordgap ?? 0,
+    ...(format === "mp3" ? { bitrate } : {}),
   };
   const wav = isVozz
     ? await synthesizeVozzWav(plan.speechText, settings)
     : synthesizeWav(plan.speechText, settings);
-  const audio = format === "mp3" ? await wavToMp3(wav) : wav;
+  const audio = format === "mp3" ? await wavToMp3(wav, bitrate) : wav;
   const cacheKey = createCacheKey([plan.speechText, settings, format]);
   const filename = `${cacheKey}.${format}`;
   const audioPath = path.join(OUTPUT_DIR, filename);
@@ -119,6 +128,7 @@ async function synthesizeTool(arguments_) {
     audioPath,
     fileUri: `file://${audioPath}`,
     format,
+    ...(format === "mp3" ? { bitrate } : {}),
     provider,
     bytes: audio.length,
     durationSeconds: getWavMetadata(wav).durationSeconds,

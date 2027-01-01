@@ -36,4 +36,29 @@ test("HTTP API serves health, optimization, and audio", async (context) => {
   assert.equal(audioResponse.status, 200);
   assert.equal(audioResponse.headers.get("content-type"), "audio/wav");
   assert.ok((await audioResponse.arrayBuffer()).byteLength > 0);
+
+  const synthesizeMp3 = async (bitrate) => {
+    const response = await fetch(`${baseUrl}/api/synthesize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Bitrate cache test.", format: "mp3", bitrate }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const lowBitrate = await synthesizeMp3(64);
+  const highBitrate = await synthesizeMp3(160);
+  assert.notEqual(lowBitrate.url, highBitrate.url);
+  assert.equal(lowBitrate.bitrate, 64);
+  assert.equal(highBitrate.bitrate, 160);
+  const cachedLowBitrate = await synthesizeMp3(64);
+  assert.equal(cachedLowBitrate.url, lowBitrate.url);
+  assert.equal(cachedLowBitrate.cached, true);
+
+  const invalidBitrate = await fetch(`${baseUrl}/api/synthesize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "Invalid bitrate.", format: "mp3", bitrate: 0 }),
+  });
+  assert.equal(invalidBitrate.status, 400);
 });

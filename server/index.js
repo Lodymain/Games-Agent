@@ -5,7 +5,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { synthesizeWav, listVoices } from "./tts.js";
 import { listVozzVoices, synthesizeVozzWav } from "./vozz-provider.js";
 import { getProviderDefinition, listProviders } from "./providers.js";
-import { createCacheKey, getWavMetadata, wavToMp3 } from "./audio.js";
+import { createCacheKey, DEFAULT_MP3_BITRATE, getWavMetadata, normalizeBitrate, wavToMp3 } from "./audio.js";
 import { createSpeechPlan } from "./token-budget.js";
 import { analyzeScript, buildCreativeBrief } from "./script-quality.js";
 import { executeAgentTool } from "./agent-tools.js";
@@ -132,6 +132,9 @@ async function synthesize(request, response, url) {
   const body = await readJson(request);
   const text = validateText(body.text);
   const format = validateFormat(body.format);
+  const bitrate = format === "mp3"
+    ? normalizeBitrate(body.bitrate ?? DEFAULT_MP3_BITRATE)
+    : DEFAULT_MP3_BITRATE;
   const provider = String(body.provider || "mespeak");
   if (!getProviderDefinition(provider)) {
     const error = new Error(`Unknown speech provider: ${provider}`);
@@ -147,6 +150,7 @@ async function synthesize(request, response, url) {
     pitch: body.pitch ?? 50,
     amplitude: body.amplitude ?? 100,
     wordgap: body.wordgap ?? 0,
+    ...(format === "mp3" ? { bitrate } : {}),
   };
   const optimize = body.optimize !== false;
   const plan = optimize
@@ -182,7 +186,7 @@ async function synthesize(request, response, url) {
     const wav = isVozz
       ? await synthesizeVozzWav(speechText, settings)
       : synthesizeWav(speechText, settings);
-    audio = format === "mp3" ? await wavToMp3(wav, body.bitrate || 128) : wav;
+    audio = format === "mp3" ? await wavToMp3(wav, bitrate) : wav;
     metadata = getWavMetadata(wav);
     await writeFile(audioPath, audio);
     await writeFile(metadataPath, JSON.stringify(metadata));
@@ -192,6 +196,7 @@ async function synthesize(request, response, url) {
   const payload = {
     id: cacheKey,
     format,
+    ...(format === "mp3" ? { bitrate } : {}),
     provider,
     voice,
     url: `/api/audio/${filename}`,

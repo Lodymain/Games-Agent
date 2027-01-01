@@ -9,7 +9,10 @@ test("MCP server lists tools", async () => {
     method: "tools/list",
   });
   assert.equal(response.result.tools.length, 16);
-  assert.ok(response.result.tools.some((tool) => tool.name === "synthesize_speech"));
+  const speechTool = response.result.tools.find((tool) => tool.name === "synthesize_speech");
+  assert.ok(speechTool);
+  assert.ok(speechTool.inputSchema.properties.bitrate.enum.includes(128));
+  assert.equal(speechTool.inputSchema.properties.speed.minimum, 0.5);
   assert.ok(response.result.tools.some((tool) => tool.name === "mesh.create"));
   assert.ok(response.result.tools.some((tool) => tool.name === "sprite.create"));
 });

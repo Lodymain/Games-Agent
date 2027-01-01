@@ -59,12 +59,42 @@ export function getWavMetadata(buffer) {
   };
 }
 
-export async function wavToMp3(buffer, bitrate = 128) {
-  const { Mp3Encoder } = await import("@breezystack/lamejs");
+export const DEFAULT_MP3_BITRATE = 128;
+export const MP3_BITRATES = Object.freeze([
+  8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320,
+]);
+
+export function normalizeBitrate(value = DEFAULT_MP3_BITRATE) {
+  const bitrate = Number(value);
+  if (!MP3_BITRATES.includes(bitrate)) {
+    const error = new Error("MP3 bitrate must be a standard CBR value from 8 to 320 kbps.");
+    error.statusCode = 400;
+    throw error;
+  }
+  return bitrate;
+}
+
+function assertBitrateSupported(sampleRate, bitrate) {
+  const supported = sampleRate >= 32000
+    ? [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+    : sampleRate >= 16000
+      ? [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+      : [8, 16, 24, 32, 40, 48, 56, 64];
+  if (!supported.includes(bitrate)) {
+    const error = new Error(`MP3 bitrate ${bitrate} kbps is not supported at ${sampleRate} Hz.`);
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+export async function wavToMp3(buffer, bitrate = DEFAULT_MP3_BITRATE) {
+  const normalizedBitrate = normalizeBitrate(bitrate);
   const { channels, sampleRate, pcm } = parseWav(buffer);
   if (channels !== 1) throw new Error("MP3 export currently supports mono WAV only.");
+  assertBitrateSupported(sampleRate, normalizedBitrate);
+  const { Mp3Encoder } = await import("@breezystack/lamejs");
 
-  const encoder = new Mp3Encoder(1, sampleRate, bitrate);
+  const encoder = new Mp3Encoder(1, sampleRate, normalizedBitrate);
   const chunks = [];
   const blockSize = 1152;
 
