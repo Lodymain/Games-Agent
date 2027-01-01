@@ -7,6 +7,8 @@ import { executeGroup1MediaTool, GROUP1_MEDIA_TOOL_REGISTRY } from "./group1-med
 import { executeGroup1TextTool, GROUP1_TEXT_TOOL_REGISTRY } from "./group1-text-tools.js";
 import { executeGroup1EventTool, GROUP1_EVENT_TOOL_REGISTRY } from "./group1-event-tools.js";
 import { executeGroup1ApiTool, GROUP1_API_TOOL_REGISTRY } from "./group1-api-tools.js";
+import { executeGroup1TestTool, GROUP1_TEST_TOOL_REGISTRY } from "./group1-test-generator.js";
+import { executeGroup1DependencyTool, GROUP1_DEPENDENCY_TOOL_REGISTRY } from "./group1-dependency-audit.js";
 
 export const P2_TOOL_REGISTRY = [
   ...P2_TEXT_TOOL_REGISTRY,
@@ -17,6 +19,8 @@ export const P2_TOOL_REGISTRY = [
   ...GROUP1_TEXT_TOOL_REGISTRY,
   ...GROUP1_EVENT_TOOL_REGISTRY,
   ...GROUP1_API_TOOL_REGISTRY,
+  ...GROUP1_TEST_TOOL_REGISTRY,
+  ...GROUP1_DEPENDENCY_TOOL_REGISTRY,
 ];
 
 const executors = new Map([
@@ -28,6 +32,8 @@ const executors = new Map([
   [GROUP1_TEXT_TOOL_REGISTRY, executeGroup1TextTool],
   [GROUP1_EVENT_TOOL_REGISTRY, executeGroup1EventTool],
   [GROUP1_API_TOOL_REGISTRY, executeGroup1ApiTool],
+  [GROUP1_TEST_TOOL_REGISTRY, executeGroup1TestTool],
+  [GROUP1_DEPENDENCY_TOOL_REGISTRY, executeGroup1DependencyTool],
 ]);
 
 const MAX_INPUT_JSON = 1000000;

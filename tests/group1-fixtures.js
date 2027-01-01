@@ -88,6 +88,40 @@ const webhookBody = "{\"ok\":true}";
 const webhookTimestamp = "2027-01-01T00:00:00.000Z";
 const webhookSignature = `sha256=${createHmac("sha256", "test-secret").update(`${webhookTimestamp}.${webhookBody}`).digest("hex")}`;
 
+export function group1Metrics() {
+  return {
+    stats: { language: "javascript", lines: 12, nonEmptyLines: 10, functions: 1, classes: 0, cyclomaticComplexity: 3, imports: 1 },
+    warnings: [],
+  };
+}
+
+export function group1Architecture() {
+  return {
+    modules: [
+      { name: "a", imports: ["b"], exports: ["a"], functionCount: 1, classCount: 0, lines: 5 },
+      { name: "b", imports: [], exports: ["b"], functionCount: 0, classCount: 0, lines: 3 },
+    ],
+    edges: [{ from: "a", to: "b" }],
+    cycles: [],
+  };
+}
+
+export function group1Manifest() {
+  return { name: "fixture", dependencies: { a: "^1.0.0" } };
+}
+
+export function group1Lock() {
+  return { lockfileVersion: 3, packages: { "node_modules/a": { version: "1.2.0" } } };
+}
+
+export const GROUP1_TEST_CASES = {
+  "test.generator": { metrics: group1Metrics(), architecture: group1Architecture(), maxTests: 5 },
+};
+
+export const GROUP1_DEPENDENCY_CASES = {
+  "dependency.audit": { packageJson: group1Manifest(), lock: group1Lock() },
+};
+
 export function group1OpenApi() {
   return {
     openapi: "3.0.0",

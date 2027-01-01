@@ -194,5 +194,5 @@ test("memory tools validate input and are discoverable through MCP", async () =>
     ["knowledge.extract", "knowledge.graph", "memory.clean", "memory.search", "memory.snapshot", "memory.update", "memory.vault"].sort(),
   );
   const list = await handleMcpMessage({ jsonrpc: "2.0", id: 402, method: "tools/list" });
-  assert.equal(list.result.tools.length, 103);
+  assert.equal(list.result.tools.length, 105);
 });
