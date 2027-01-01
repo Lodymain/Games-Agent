@@ -1,6 +1,6 @@
 # VoiceForge
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, and offers authorized web navigation with compact, token-aware extraction. Video generation is not part of this project.
+VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, and provides static analysis tools for Python, JavaScript, and TypeScript. Video generation is not part of this project.
 
 The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration and web planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English.
 
@@ -43,9 +43,18 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - Sensitive URL query values are redacted in returned URLs and links;
 - Only use sites and accounts you own or are authorized to access. CAPTCHA/2FA bypass and JavaScript-only rendering are not claimed; use a reviewed browser adapter for those cases.
 
+### Programming-language tools
+
+- `code.python_ast` parses Python 3 with the standard-library AST; Python source is never executed;
+- `code.javascript_ast` parses JavaScript and JSX with the TypeScript compiler API;
+- `code.typescript_ast` parses TypeScript and TSX without type-checking or executing the source;
+- Results include compact syntax diagnostics, function/class/import counts, up to 80 symbols, and estimated token savings;
+- Source is limited to 200,000 characters, filenames are reduced to logical basenames, and diagnostics/symbols are capped to avoid flooding the agent context;
+- These are static analysis tools, not arbitrary code execution, project builders, or security scanners.
+
 ### Agent workflows
 
-- Twenty-two MCP tools covering audio, mesh, sprites, language, authorized web workflows, tool discovery, and compact agent prompts;
+- Twenty-five MCP tools covering audio, mesh, sprites, language, authorized web workflows, programming-language analysis, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -54,7 +63,7 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release).
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is only required for `code.python_ast`; JavaScript and TypeScript analysis use the bundled npm parser.
 
 ```bash
 npm install
@@ -106,12 +115,13 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, language, and web tools:
+List registered mesh, sprite, language, web, and code tools:
 
 ```bash
 node cli/tools.js tools
 node cli/tools.js tools --category sprites
 node cli/tools.js tools --category web
+node cli/tools.js tools --category code
 node cli/tools.js prompt --category 3d
 ```
 
@@ -137,6 +147,18 @@ Extract a public page once without retaining a session:
 
 ```bash
 node cli/tools.js call web.extract '{"url":"https://example.com","maxTokens":800}'
+```
+
+Analyze TypeScript without executing it:
+
+```bash
+node cli/tools.js call code.typescript_ast '{"source":"interface User { name: string }"}'
+```
+
+Analyze Python with the same compact JSON approach (Python 3 required):
+
+```bash
+node cli/tools.js call code.python_ast '{"source":"def greet(name):\n    return name\n"}'
 ```
 
 For a multi-step login session, use the MCP or HTTP server so the in-memory session ID remains available between calls. `web.login` also accepts `url` for a one-shot CLI request. The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
@@ -281,6 +303,18 @@ Then call `web.login` with `passwordEnv: "VOICEFORGE_WEB_PASSWORD_SITE"`, `usern
 
 Only use this with sites and accounts you are authorized to access. The tool does not bypass CAPTCHA, 2FA, or JavaScript-only authentication. Local/private addresses require an explicit `allowPrivateNetwork: true` and are intended for local tests.
 
+### Programming-language analysis
+
+Call the static analyzers through the same generic tool endpoint:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"code.typescript_ast","arguments":{"source":"const answer: number = 42;"}}'
+```
+
+Use `code.javascript_ast` for JavaScript/JSX and `code.python_ast` for Python 3. The response contains compact diagnostics, stats, symbols, token metrics, and quality warnings. Source code is parsed but never executed; these tools do not replace tests, type-checking, or a security review.
+
 ### Creative brief
 
 ```bash
@@ -317,7 +351,8 @@ The server exposes:
 - `sprite.create`, `sprite.operations`, and `sprite.sheet`;
 - `text.optimize` and `text.quality`;
 - `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` for authorized compact web workflows;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, and `web`).
+- `code.python_ast`, `code.javascript_ast`, and `code.typescript_ast` for static Python, JavaScript/JSX, and TypeScript/TSX analysis;
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, and `code`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -335,6 +370,8 @@ The project uses a **selective context + chunked planning + stable cache prefix*
 For creative tools, discover only the relevant category and return compact JSON plus artifact references. Do not send full schemas or base64 through the model context unless necessary.
 
 For web research, fetch once and return extracted text plus only the links/forms needed for the next action. The web tools remove non-content elements, collapse whitespace, deduplicate links, cap metadata, and mark truncation instead of silently losing content. `maxTokens` budgets extracted text; metadata is additional. Review the `quality.warnings` field before using the result in a project.
+
+For programming-language tools, send source only to the relevant static parser and return diagnostics plus a small symbol summary. Do not paste the full source back into the agent context unless a specific review requires it. The code tools cap symbols and diagnostics and explicitly report syntax review needs.
 
 Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output. Compact context is a way to preserve useful detail with less noise, not a substitute for reviewing sources.
 
@@ -367,7 +404,8 @@ Third-party dependencies retain their own licenses:
 
 - `mespeak` 2.0.2 — GPL; see `THIRD_PARTY_NOTICES.md` and `licenses/mespeak-GPL-3.0.txt`;
 - `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`;
-- `node-html-parser` 9.1.0 — MIT; see `THIRD_PARTY_NOTICES.md` and `licenses/node-html-parser-MIT.txt`. Its transitive dependencies retain their own licenses.
+- `node-html-parser` 9.1.0 — MIT; see `THIRD_PARTY_NOTICES.md` and `licenses/node-html-parser-MIT.txt`. Its transitive dependencies retain their own licenses;
+- `typescript` 5.9.3 — Apache-2.0; see `THIRD_PARTY_NOTICES.md` and `licenses/typescript-Apache-2.0.txt`.
 
 **The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
@@ -376,11 +414,11 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, authorized web tools, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, authorized web tools, static code analyzers, planning, and shared tools
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
 recipes/      Compact explicit mesh and sprite inputs
-.claude/      Claude Code skills for narration, mesh, and sprites
+.claude/      Claude Code skills for narration, mesh, sprites, web research, and code analysis
 public files  index.html, styles.css, script.js, creative.js, and favicon.svg
 tests/        Node test runner tests
 licenses/     Third-party license texts
@@ -395,4 +433,5 @@ licenses/     Third-party license texts
 - Long or complex scripts may need editing for natural pronunciation.
 - Web tools support HTTP(S) and server-rendered forms, not a full JavaScript browser. JavaScript-only pages, CAPTCHA, and 2FA require a separate reviewed integration and user completion.
 - Web sessions are in memory only; closing a session does not log out the remote site. Keep session IDs private and use a trusted local/server deployment.
+- Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Token metrics are estimates and should be verified with the provider you use.

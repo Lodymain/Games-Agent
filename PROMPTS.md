@@ -63,9 +63,9 @@ requested; return the artifact URL and frame metadata.
 ## Compact agent-tool discovery
 
 ```text
-Call GET /api/tools/prompt?category=3d, sprites, language, or web before using
-a tool. Use only the relevant tool names and return compact JSON. Do not repeat
-full schemas or send unrelated conversation context.
+Call GET /api/tools/prompt?category=3d, sprites, language, web, or code before
+using a tool. Use only the relevant tool names and return compact JSON. Do not
+repeat full schemas or send unrelated conversation context.
 ```
 
 ## Compact authorized web research
@@ -77,4 +77,15 @@ not raw HTML, cookies, passwords, or form values. Review quality.warnings before
 using the content. For login, use web.login with passwordEnv set to
 VOICEFORGE_WEB_PASSWORD_SITE and authorized:true; never ask for a password in chat or bypass CAPTCHA/2FA.
 Close the session when done.
+```
+
+## Compact programming-language analysis
+
+```text
+Use code.python_ast for Python 3, code.javascript_ast for JavaScript/JSX, or
+code.typescript_ast for TypeScript/TSX. Send only the source needed for the
+current review. These tools parse statically and never execute the source.
+Return compact diagnostics, stats, and symbols rather than repeating the full
+source. Review quality.warnings and do not treat parsing as a test or security
+audit. Python 3 is required only for the Python tool.
 ```

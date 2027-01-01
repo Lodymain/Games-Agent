@@ -1,0 +1,57 @@
+const sourceProperties = {
+  source: {
+    type: "string",
+    maxLength: 200000,
+    description: "Source code to parse statically. It is never executed.",
+  },
+  filename: {
+    type: "string",
+    maxLength: 200,
+    description: "Optional logical filename used for parser diagnostics; local paths are not returned.",
+  },
+  includeSymbols: {
+    type: "boolean",
+    description: "Include up to 80 compact symbol entries. Default: true.",
+  },
+};
+
+const sourceSchema = {
+  type: "object",
+  properties: sourceProperties,
+  required: ["source"],
+};
+
+export const CODE_TOOL_REGISTRY = [
+  {
+    name: "code.python_ast",
+    category: "code",
+    description: "Parse Python 3 source with the standard-library AST and return compact syntax, symbol, and import metrics. Python code is never executed; Python 3 is required.",
+    inputSchema: sourceSchema,
+  },
+  {
+    name: "code.javascript_ast",
+    category: "code",
+    description: "Parse JavaScript or JSX with the TypeScript compiler API and return compact syntax and symbol metrics without executing the source.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...sourceProperties,
+        jsx: { type: "boolean", description: "Parse as JSX instead of plain JavaScript. Default: false." },
+      },
+      required: ["source"],
+    },
+  },
+  {
+    name: "code.typescript_ast",
+    category: "code",
+    description: "Parse TypeScript or TSX with the TypeScript compiler API and return compact syntax and symbol metrics without type-checking or executing the source.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...sourceProperties,
+        tsx: { type: "boolean", description: "Parse as TSX instead of plain TypeScript. Default: false." },
+      },
+      required: ["source"],
+    },
+  },
+];

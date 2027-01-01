@@ -33,6 +33,15 @@ The upstream package describes its code as GNU GPL. Confirm the upstream license
 - License text: `licenses/node-html-parser-MIT.txt`.
 - Transitive dependencies retain their own licenses and notices; see `package-lock.json` for the installed dependency tree.
 
+## TypeScript 5.9.3
+
+- Package: `typescript`
+- Source: https://github.com/microsoft/TypeScript
+- Homepage: https://www.typescriptlang.org/
+- Declared license: Apache-2.0
+- Use in VoiceForge: static parsing of JavaScript, JSX, TypeScript, and TSX through `server/typescript-analysis.js`; source is not executed.
+- License text: `licenses/typescript-Apache-2.0.txt`.
+
 ## Optional @pedrobef/vozz 0.3.0 adapter
 
 - Package: `@pedrobef/vozz`

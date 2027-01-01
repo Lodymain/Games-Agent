@@ -19,6 +19,7 @@
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
     "mespeak": "2.0.2",
-    "node-html-parser": "9.1.0"
+    "node-html-parser": "9.1.0",
+    "typescript": "5.9.3"
   }
 }

@@ -65,10 +65,10 @@ TOOLS.push(
   })),
   {
     name: "list_agent_tools",
-    description: "List reusable mesh, sprite, language, and web tools without loading their schemas.",
+    description: "List reusable mesh, sprite, language, web, and code tools without loading their schemas.",
     inputSchema: {
       type: "object",
-      properties: { category: { type: "string", enum: ["3d", "sprites", "language", "web"] } },
+      properties: { category: { type: "string", enum: ["3d", "sprites", "language", "web", "code"] } },
     },
   },
   {
@@ -76,7 +76,7 @@ TOOLS.push(
     description: "Get a compact instruction prompt for a tool category.",
     inputSchema: {
       type: "object",
-      properties: { category: { type: "string", enum: ["3d", "sprites", "language", "web"] } },
+      properties: { category: { type: "string", enum: ["3d", "sprites", "language", "web", "code"] } },
     },
   },
 );
