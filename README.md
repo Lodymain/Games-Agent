@@ -84,9 +84,45 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - `hub.discover`, `hub.route`, `hub.workflow`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning, recursive workflows, or automatic artifact saving;
 - `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, generative capabilities, heavyweight integrations, and new dependencies remain pending. See [ROADMAP.md](ROADMAP.md) for exact statuses and limitations.
 
+### Twenty local deterministic P2 tools
+
+The shared registry now includes 20 additional tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. They use only caller-supplied arguments: no arbitrary file reads, network requests, submitted-code execution, scheduler, or webhooks. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
+
+| Tool | Purpose and boundary |
+| --- | --- |
+| `regex.genius` | Build, test, and explain conservative regex patterns; unsafe/nested quantifiers are rejected. |
+| `diagram.forge` | Generate bounded Mermaid flowchart text from supplied nodes/edges; no renderer. |
+| `data.deduplicator` | Deduplicate supplied JSON records or lines with canonical keys and normalization; no large-file streaming. |
+| `error.doctor` | Classify supplied error messages heuristically; no code execution or stack trace. |
+| `query.optimizer` | Inspect SQL lexically and suggest review improvements; no database connection or execution. |
+| `color.lab` | Calculate supplied-color palettes and WCAG contrast; image color extraction remains pending. |
+| `config.manager` | Validate, merge, flatten, and diff supplied JSON configuration in memory; no config files/environment access. |
+| `cache.inspector` | Inspect supplied cache metadata, expiry, size, and hits; no cache or disk read. |
+| `decision.engine` | Rank supplied alternatives with deterministic criterion weights and risk summaries; review required. |
+| `api.inspector` | Inspect supplied OpenAPI/Swagger JSON endpoints and warnings; no HTTP requests. |
+| `task.decomposer` | Topologically decompose supplied task graphs without executing tasks or scheduling. |
+| `batch.processor` | Apply fixed trim/case/deduplicate/sort/filter/take/map operations to supplied JSON batches; no arbitrary functions. |
+| `backup.engine` | Create and verify SHA-256 manifests for supplied content; no physical backup file I/O. |
+| `universal.clipboard` | Search/deduplicate supplied clipboard entries statelessly; no OS clipboard or persistent history. |
+| `local.search` | Rank lexical matches in supplied documents; no filesystem index or network search. |
+| `fact.checker` | Compare supplied claims with labelled evidence heuristically; no web verification or semantic proof. |
+| `git.pilot` | Summarize supplied diff/log text; no repository reads or git commands. |
+| `code.architect` | Build a lexical module/dependency graph from supplied source; no project reads or source execution. |
+| `audio.splitter` | Segment supplied 16-bit PCM WAV base64 or numeric samples; optional audio output is bounded to 24 KiB. |
+| `waveform.generator` | Generate deterministic SVG/JSON waveforms from supplied samples or sine parameters; no audio file output. |
+
+Example compact CLI call:
+
+```bash
+node cli/tools.js call regex.genius '{"action":"test","pattern":"^\\d+$","text":"123"}'
+node cli/tools.js call waveform.generator '{"durationSeconds":0.01,"sampleRate":8000,"frequency":440}'
+```
+
+The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `list_agent_tools` for compact name/category/description summaries without schemas; request full schemas through `tools/list` or `GET /api/tools` when needed.
+
 ### Agent workflows
 
-- Sixty-six MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, tool discovery, and compact agent prompts;
+- Eighty-six MCP tools (81 dispatcher tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, the 20 deterministic P2 tools above, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -436,6 +472,7 @@ The server exposes:
 - `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, `code.rust_metrics`, `code.metrics`, and `code.dependencies` for static source analysis and lexical/dependency metrics;
 - `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
 - `data.forge`/`data.detect`, `response.validate`/`schema.infer`, `artifact.*`, and `hub.*`/`tool.*` for the local P1/P2 capabilities described above;
+- The 20 deterministic P2 tools listed above, including `regex.genius`, `diagram.forge`, `data.deduplicator`, `error.doctor`, `query.optimizer`, `color.lab`, `config.manager`, `cache.inspector`, `decision.engine`, `api.inspector`, `task.decomposer`, `batch.processor`, `backup.engine`, `universal.clipboard`, `local.search`, `fact.checker`, `git.pilot`, `code.architect`, `audio.splitter`, and `waveform.generator`;
 - Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
 - Seven `memory.*`/`knowledge.*` tools for persistent SQLite memory, heuristic search/update/cleaning, versioned snapshots, knowledge graphs, and local extraction;
 - `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, `memory`, `data`, `developer`, `artifacts`, and `hub`).
@@ -529,5 +566,5 @@ licenses/     Third-party license texts
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
 - `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, autonomous workflows, and the complete XZARVON HUB remain pending. Explicit local `hub.workflow` sequences are partial and require review/authorization as described in [ROADMAP.md](ROADMAP.md).
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, autonomous workflows, and the complete XZARVON HUB remain pending. The 20 new P2 tools are deliberately bounded to supplied arguments; physical backups, OS clipboard access, repository inspection, indexed file search, web fact-checking, image color extraction, and generative decisions remain pending. Explicit local `hub.workflow` sequences are partial and require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

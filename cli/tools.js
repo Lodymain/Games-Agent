@@ -1,6 +1,7 @@
 import path from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { executeAgentTool } from "../server/agent-tools.js";
+import { P2_TOOL_REGISTRY } from "../server/p2-tools.js";
 import { buildToolPrompt, listToolRegistry } from "../server/tool-registry.js";
 
 function printHelp() {
@@ -102,11 +103,14 @@ async function main() {
     return;
   }
 
-  if (!options.json && result.payload.text !== undefined) {
+  // New P2 tools always use machine-readable JSON by default. Preserve the
+  // legacy CLI's plain-text and pretty-print behavior for existing tools.
+  const isP2Tool = P2_TOOL_REGISTRY.some((tool) => tool.name === toolName);
+  if (!options.json && !isP2Tool && result.payload.text !== undefined) {
     console.log(result.payload.text);
     return;
   }
-  console.log(JSON.stringify(result.payload, null, 2));
+  console.log(JSON.stringify(result.payload, isP2Tool && !options.json ? "" : null, 2));
 }
 
 main().catch((error) => {

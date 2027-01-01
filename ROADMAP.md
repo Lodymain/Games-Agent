@@ -17,7 +17,34 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 - `db.postgres` exige `authorized:true` e `XZARVON_POSTGRES_URL` apenas em tempo de execução. Consultas são somente leitura por omissão; escritas exigem `allowWrite:true`. Não há integração PostgreSQL real validada; os testes usam `pg-mem`.
 - `code.rust_metrics` exige Rust/Cargo ou `XZARVON_RUST_BIN`. A cadeia de ferramentas não está disponível e a compilação Rust não está validada.
 - Tokens são estimativas por caracteres, não faturação. As heurísticas não fornecem modelos de embedding nem equivalência semântica garantida.
-- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem 66 ferramentas.
+- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem 86 ferramentas: 81 no dispatcher e cinco utilitários MCP (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
+- A fase atual adiciona 20 tools locais determinísticas. Eles recebem apenas argumentos JSON, têm schemas e limites de entrada/saída, e estão disponíveis por dispatcher, MCP, HTTP e CLI. Não lêem ficheiros arbitrários, não executam código fornecido, não fazem rede, agendamento ou webhooks.
+- Quando uma capability pedida já tinha implementação, não foi criado um alias duplicado. As implementações antigas continuam por compatibilidade; as capabilities parciais não completadas ficam identificadas abaixo e as 20 tools novas usam capacidades locais pendentes ou complementam `DataDeduplicator`.
+
+## Nova fase P2 — 20 tools locais
+
+| Tool | Capacidade | Estado da tool e limite principal |
+| --- | --- | --- |
+| `regex.genius` | RegexGenius | Implementado: criação, teste limitado e explicação estática; regex inseguro é recusado |
+| `diagram.forge` | DiagramForge | Implementado: texto Mermaid; não renderiza imagens |
+| `data.deduplicator` | DataDeduplicator | Implementado com limites: JSON/linhas fornecidos; streaming de ficheiros grandes fica pendente |
+| `error.doctor` | ErrorDoctor | Implementado: classificação heurística; não executa código nem devolve stack trace |
+| `query.optimizer` | QueryOptimizer | Implementado: análise lexical SQL; não liga nem executa uma base de dados |
+| `color.lab` | ColorLab | Implementado para cores fornecidos: paleta e WCAG; extração de cores de imagens fica pendente |
+| `config.manager` | ConfigManager | Implementado para JSON em memória; gestão de ficheiros de configuração fica pendente |
+| `cache.inspector` | CacheInspector | Implementado para metadados fornecidos; inspeção geral de cache/disco fica pendente |
+| `decision.engine` | DecisionEngine | Implementado: pesos e riscos determinísticos; a decisão requer revisão humana |
+| `api.inspector` | APIInspector | Implementado para OpenAPI/Swagger JSON fornecido; não faz pedidos HTTP |
+| `task.decomposer` | TaskDecomposer | Implementado para grafos de tarefas fornecidos; planeamento autónomo/agendador fica pendente |
+| `batch.processor` | BatchProcessor | Implementado para lotes JSON e operações fixas; ficheiros de lote/código arbitrário ficam pendentes |
+| `backup.engine` | BackupEngine | Implementado: manifests SHA-256 em memória; backups físicos ficam pendentes |
+| `universal.clipboard` | UniversalClipboard | Implementado para entradas fornecidas; clipboard do SO e histórico persistente ficam pendentes |
+| `local.search` | LocalSearch | Implementado para documentos fornecidos; índice local/pesquisa de ficheiros fica pendente |
+| `fact.checker` | FactChecker | Implementado como comparação lexical de factos/evidências fornecidos; verificação web fica pendente |
+| `git.pilot` | GitPilot | Implementado para diff/log fornecidos; leitura de repositório e comandos git ficam pendentes |
+| `code.architect` | CodeArchitect | Implementado para fonte fornecido; leitura de projeto e execução de código ficam pendentes |
+| `audio.splitter` | AudioSplitter | Implementado para PCM WAV base64/amostras; áudio opcional limitado a 24 KiB |
+| `waveform.generator` | WaveformGenerator | Implementado: SVG/JSON de amostras ou senoide; não grava ficheiros de áudio |
 
 ## 1. Tokens e contexto
 
@@ -66,7 +93,7 @@ Não há armazenamento PostgreSQL real para a memória nem políticas automátic
 | UniversalPreview | Parcial | Pré-visualizações limitadas de dados fornecidos |
 | MultiFormatReader | Parcial | Formatos do DataForge; não lê ficheiros arbitrários |
 | UniversalConverter | Parcial | Conversões limitadas aos formatos do DataForge |
-| LocalSearch | Pendente | Pesquisa indexada local não suportada |
+| LocalSearch | Parcial | `local.search`; pesquisa lexical em documentos fornecidos, sem índice local ou ficheiros |
 | FileSearch | Pendente | Pesquisa em vários ficheiros não suportada |
 | CapabilityDiscovery | Implementado (registro local) | `hub.discover`, `list_agent_tools`, `get_agent_prompt` |
 
@@ -75,11 +102,11 @@ Não há armazenamento PostgreSQL real para a memória nem políticas automátic
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
 | WorkflowEngine | Parcial | `hub.workflow`; passos explícitos, sem autonomia nem recursão |
-| TaskDecomposer | Pendente | Decomposição de tarefas não suportada |
+| TaskDecomposer | Parcial | `task.decomposer`; grafos supplied, sem planeamento autónomo ou scheduler |
 | ScheduleEngine | Pendente | Tarefas agendadas não suportadas |
 | WebhookManager | Pendente | Webhooks não suportados |
 | EventBus | Pendente | Eventos entre ferramentas não suportados |
-| BatchProcessor | Pendente | Processamento autónomo de lotes não suportado |
+| BatchProcessor | Parcial | `batch.processor`; operações fixas em JSON supplied, sem ficheiros de lote ou autonomia |
 | ToolMaker | Parcial | `tool.make`; apenas modelos para revisão |
 | ToolBenchmark | Implementado (local) | `tool.benchmark`; duração e memória locais |
 | ResultVerifier | Parcial | `hub.verify`; subconjunto de esquema e igualdade profunda |
@@ -106,16 +133,16 @@ O HUB continua **parcial**, não é um orquestrador autónomo completo.
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| GitPilot | Pendente | Análise de repositório não suportada |
-| ErrorDoctor | Pendente | Diagnóstico de erros não suportado |
+| GitPilot | Parcial | `git.pilot`; análise de diff/log supplied, sem ler repositório ou executar git |
+| ErrorDoctor | Implementado (local) | `error.doctor`; diagnóstico heurístico de erros supplied, sem execução de código |
 | DependencyMapper | Parcial | `code.dependencies`; importações estáticas de fontes fornecidos |
 | TestGenerator | Parcial | `tool.make`; apenas modelos de teste |
-| CodeArchitect | Pendente | Mapeamento de arquitetura não suportado |
-| QueryOptimizer | Pendente | Otimização SQL não suportada |
-| APIInspector | Pendente | Inspeção OpenAPI não suportada |
+| CodeArchitect | Parcial | `code.architect`; grafo lexical de fonte supplied, sem leitura de projeto |
+| QueryOptimizer | Parcial | `query.optimizer`; sugestões lexicais SQL, sem conexão/execução de base de dados |
+| APIInspector | Implementado (local) | `api.inspector`; inspeção de OpenAPI/Swagger JSON supplied, sem rede |
 | CodeMetrics | Parcial | `code.metrics`; métricas lexicais e heurísticas |
-| RegexGenius | Pendente | Criação/explicação de regex não suportada |
-| DiagramForge | Pendente | Mermaid/flowchart não disponível |
+| RegexGenius | Implementado (local) | `regex.genius`; criação/teste/explicação bounded, sem constructs unsafe |
+| DiagramForge | Implementado (local) | `diagram.forge`; gerar texto Mermaid, sem renderização |
 | SchemaInfer | Parcial | `schema.infer`; inferência de dados/formatos fornecidos |
 | ResponseValidator | Parcial | `response.validate`; subconjunto de esquema |
 
@@ -124,13 +151,13 @@ O HUB continua **parcial**, não é um orquestrador autónomo completo.
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
 | DataForge | Parcial | `data.forge`; formatos limitados e subconjunto YAML |
-| DataDeduplicator | Parcial | Deduplicação exata em contexto; registos grandes pendentes |
+| DataDeduplicator | Implementado (local) | `data.deduplicator`; JSON/linhas supplied com limites; streaming de registos grandes pendente |
 | SQLiteManager | Parcial | `db.sqlite` em memória isolada; administração de ficheiros pendente |
 | PostgreSQLManager | Parcial | `db.postgres`; URL em tempo de execução e leitura por omissão |
-| ConfigManager | Pendente | Gestão de configuração não suportada |
-| CacheInspector | Pendente | Inspeção geral de cache não suportada |
-| BackupEngine | Pendente | Cópias de segurança não suportadas |
-| UniversalClipboard | Pendente | Área de transferência pesquisável não suportada |
+| ConfigManager | Parcial | `config.manager`; JSON supplied em memória, sem ficheiros de configuração |
+| CacheInspector | Parcial | `cache.inspector`; metadados supplied, sem inspeção geral de cache/disco |
+| BackupEngine | Parcial | `backup.engine`; manifests SHA-256 supplied, sem backups físicos |
+| UniversalClipboard | Parcial | `universal.clipboard`; entradas supplied, sem clipboard do SO ou histórico persistente |
 
 ## 7. Multimédia e áudio
 
@@ -138,8 +165,8 @@ O HUB continua **parcial**, não é um orquestrador autónomo completo.
 | --- | --- | --- |
 | AutoSubtitle | Pendente | Transcrição para SRT/VTT não suportada |
 | AudioCleaner | Pendente | Redução de ruído não suportada |
-| AudioSplitter | Pendente | Segmentação de áudio não suportada |
-| WaveformGenerator | Pendente | Forma de onda visual não suportada |
+| AudioSplitter | Implementado (local) | `audio.splitter`; segmentação de PCM WAV base64/amostras supplied, sem leitura de ficheiros arbitrários |
+| WaveformGenerator | Implementado (local) | `waveform.generator`; SVG/JSON de amostras ou senoide supplied |
 | VideoFrames | Pendente | Extração de fotogramas não suportada |
 | VideoMetadata | Pendente | Metadados de vídeo não suportados |
 | ImageUpscaler | Pendente | Melhoria de resolução não suportada |
@@ -147,7 +174,7 @@ O HUB continua **parcial**, não é um orquestrador autónomo completo.
 | BackgroundRemover | Pendente | Remoção de fundo não suportada |
 | QRForge | Pendente | Códigos QR não suportados |
 | FontInspector | Pendente | Inspeção de fontes não suportada |
-| ColorLab | Pendente | Paletas e cores acessíveis não suportadas |
+| ColorLab | Parcial | `color.lab`; paletas/WCAG para cores supplied, sem extração de imagens |
 | Screenshot2Code | Pendente | Conversão de captura de ecrã para interface não suportada |
 
 ## 8. 3D, sprites e ferramentas criativas
@@ -161,20 +188,20 @@ O HUB continua **parcial**, não é um orquestrador autónomo completo.
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| FactChecker | Pendente | Evidências e contradições não suportadas |
+| FactChecker | Parcial | `fact.checker`; comparar factos com evidências supplied, sem verificação web |
 | BrowserExtract | Parcial | Ver secção 3 |
 | WebPilot | Parcial | Ver secção 3 |
-| APIInspector | Pendente | Ver secção 5 |
+| APIInspector | Implementado (local) | Ver secção 5; `api.inspector` não faz rede |
 
 ## 10. Inteligência e decisão
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| DecisionEngine | Pendente | Apoio a decisões não suportado |
-| FactChecker | Pendente | Ver secção 9 |
+| DecisionEngine | Implementado (local) | `decision.engine`; pesos/riscos determinísticos com revisão humana |
+| FactChecker | Parcial | Ver secção 9; `fact.checker` não faz verificação web |
 | KnowledgeGraph | Implementado | Ver secção 2 |
 | SmartSummarizer | Parcial | Ver secção 1 |
-| TaskDecomposer | Pendente | Ver secção 4 |
+| TaskDecomposer | Parcial | Ver secção 4; `task.decomposer` não executa tarefas |
 | SemanticDiff | Parcial | Ver secção 1 |
 
 ## 11. Ficheiros e artefactos

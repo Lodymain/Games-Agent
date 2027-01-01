@@ -4,7 +4,9 @@ import { validateSchema, verifyResult } from "./validation.js";
 
 const MAX_STEPS = 20;
 const MAX_CANDIDATES = 100;
-const SIDE_EFFECT_PREFIXES = ["web.", "db.", "memory.", "knowledge.", "file.", "config.", "artifact.", "api."];
+// The new config/api tools only inspect caller-supplied JSON. Keep external
+// and persistent prefixes here; read-only inspection must not need side-effect authorization.
+const SIDE_EFFECT_PREFIXES = ["web.", "db.", "memory.", "knowledge.", "file.", "artifact."];
 const BLOCKED_WORKFLOW_TOOLS = new Set(["hub.workflow", "tool.benchmark"]);
 
 function hubError(message, code = "HUB_INVALID_REQUEST", statusCode = 400) {
