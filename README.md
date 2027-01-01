@@ -94,9 +94,9 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - The `files` category contains `file.search`, `file.reader`, `file.preview`, `file.watcher`, `file.convert`, and `local.index`. Reads are limited to bounded regular files and safe in-workspace symlinks; traversal, sensitive hidden/key paths, escaping symlinks, and output/size limits are enforced. `file.watcher` is a one-shot snapshot/diff, not a daemon. `file.convert` uses `dryRun:true` to prevent writing and otherwise saves through ArtifactManager;
 - `git.pilot` also accepts `action:"log"` or `action:"diff"` in workspace mode. It supports only a conventional in-workspace `.git` directory, literal confined paths, and read-only Git log/diff. Sensitive hidden/key paths are excluded from diffs (with a `sensitiveExcluded` count), and Git runs with an isolated minimal config so `.git/config` cannot execute clean/smudge filters, external diff drivers, or textconv commands. Deleted and missing paths are bounded; parent-repository discovery, other Git commands, pathspec magic, and external Git directories are not supported.
 
-### Twenty local deterministic P2 tools
+### Local deterministic P2 tools
 
-The shared registry now includes 20 additional tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. Most use only caller-supplied arguments; `batch.processor` and `git.pilot` also accept the confined workspace inputs described above. They do not provide arbitrary reads outside that workspace, network requests, submitted-code execution, scheduler, or webhooks. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
+The original 20 tools below, plus the 14 Group 1 tools described after that table, bring the P2 registry to 34 tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. Most use only caller-supplied arguments; `batch.processor` and `git.pilot` also accept the confined workspace inputs described above. They do not provide arbitrary reads outside that workspace, network requests, submitted-code execution, a scheduler, or webhook delivery. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
 
 | Tool | Purpose and boundary |
 | --- | --- |
@@ -105,7 +105,7 @@ The shared registry now includes 20 additional tools. Every tool has an input sc
 | `data.deduplicator` | Deduplicate supplied JSON records or lines with canonical keys and normalization; no large-file streaming. |
 | `error.doctor` | Classify supplied error messages heuristically; no code execution or stack trace. |
 | `query.optimizer` | Inspect SQL lexically and suggest review improvements; no database connection or execution. |
-| `color.lab` | Calculate supplied-color palettes and WCAG contrast; image color extraction remains pending. |
+| `color.lab` | Calculate supplied-color palettes and WCAG contrast; general image color extraction remains pending, while `color.extract` supports bounded PNG input below. |
 | `config.manager` | Validate, merge, flatten, and diff supplied JSON configuration in memory; no config files/environment access. |
 | `cache.inspector` | Inspect supplied cache metadata, expiry, size, and hits; no cache or disk read. |
 | `decision.engine` | Rank supplied alternatives with deterministic criterion weights and risk summaries; review required. |
@@ -121,11 +121,34 @@ The shared registry now includes 20 additional tools. Every tool has an input sc
 | `audio.splitter` | Segment supplied 16-bit PCM WAV base64 or numeric samples; optional audio output is bounded to 24 KiB. |
 | `waveform.generator` | Generate deterministic SVG/JSON waveforms from supplied samples or sine parameters; no audio file output. |
 
+### Group 1 of 2: bounded creative, media, and automation tools
+
+These 14 additional tools are registered through the same dispatcher, MCP, HTTP, and CLI paths. They are deterministic and bounded, but several are deliberately **partial** implementations; the table below and [ROADMAP.md](ROADMAP.md) define the actual limits.
+
+| Tool | Implemented subset and remaining boundary |
+| --- | --- |
+| `qr.forge` | QR SVG/text in byte mode, versions 1–4 with L/M error correction; Q/H, ECI, Kanji, micro QR, and structured append remain unsupported. |
+| `font.inspector` | Bounded TTF/OTF/WOFF headers, tables, and available names; WOFF2, glyph rendering/shaping, and complete font validation remain unsupported. |
+| `image.diff` | RGBA comparison of bounded non-interlaced 8-bit PNGs; other image formats and PNG interlacing remain unsupported. |
+| `video.metadata` | Bounded MP4/MOV atoms and WebM EBML headers; codecs, clusters, streams, and full media duration/decoding remain unsupported. |
+| `event.bus` | Bounded in-memory pub/sub with confirmation and isolated `hub.run` buses; no persistent, distributed bus, or daemon. |
+| `schedule.engine` | Next executions for five-field UTC cron expressions; no persistent scheduler, seconds field, non-UTC timezone, or DST database. |
+| `webhook.manager` | HMAC-SHA256 signing/verification with timestamp and caller-supplied replay IDs; no listener, network delivery, or persistent replay store. |
+| `subtitle.tools` | Parse, convert, and shift bounded SRT/VTT cues; transcription, styling, and asynchronous streams remain unsupported. |
+| `api.mock` | Deterministic OpenAPI/Swagger stubs with bounded local refs; external refs are not fetched and no HTTP server/listener is started. |
+| `color.extract` | Exact or approximate median-cut palettes from bounded non-interlaced 8-bit PNG input; no general image decoder. |
+| `mesh.doctor` | Normals, manifold diagnostics, and conservative in-memory cleanup; no automatic hole filling, orientation rewriting, or complete geometric repair. |
+| `sprite.timeline` | Equal-sized JSON/PNG frames with durations, hashes, and optional bounded pixels/PNG; no GIF, APNG, sprite-sheet, or video encoding. |
+| `test.generator` | Reviewable structured test specifications from supplied/static analysis data; no test source execution, test execution, or file writes. |
+| `dependency.audit` | Static manifest/lock consistency and optional caller-supplied advisory matching; no install, lifecycle execution, CVE fetch, or security clearance. |
+
 Example compact CLI call:
 
 ```bash
 node cli/tools.js call regex.genius '{"action":"test","pattern":"^\\d+$","text":"123"}'
 node cli/tools.js call waveform.generator '{"durationSeconds":0.01,"sampleRate":8000,"frequency":440}'
+node cli/tools.js call mesh.doctor '{"vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]]}'
+node cli/tools.js call sprite.timeline '{"frames":[{"width":1,"height":1,"color":"#ffffff"}]}'
 # Dry-run: no tool is called; add "confirm":true only after reviewing the plan.
 # Side-effecting steps and ArtifactManager writes also require explicit authorization.
 # Authorization flags are caller assertions, not proof of human approval.
@@ -136,7 +159,7 @@ The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `li
 
 ### Agent workflows
 
-- Ninety-three MCP tools (88 dispatcher tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, confined workspace files and Git, the 20 deterministic P2 tools above, tool discovery, and compact agent prompts;
+- 107 MCP tools (102 dispatcher/CLI tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, confined workspace files and Git, all 34 deterministic P2 tools above, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -581,5 +604,5 @@ licenses/     Third-party license texts
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
 - `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, arbitrary file access outside the trusted workspace, autonomous planning, and the complete autonomous XZARVON HUB remain pending. Workspace files and confined read-only Git log/diff are implemented within the limits above; the 20 new P2 tools are otherwise bounded to supplied arguments. Physical backups, OS clipboard access, broader repository inspection, web fact-checking, image color extraction, and generative decisions remain pending. Explicit `hub.workflow` and confirmed `hub.run` plans require review/authorization as described in [ROADMAP.md](ROADMAP.md).
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, arbitrary file access outside the trusted workspace, autonomous planning, and the complete autonomous XZARVON HUB remain pending. Workspace files and confined read-only Git log/diff are implemented within the limits above; the 34 P2 tools are otherwise bounded to supplied arguments. Physical backups, OS clipboard access, broader repository inspection, web fact-checking, general image decoding/full video metadata, persistent scheduling/webhook delivery, and generative decisions remain pending. Explicit `hub.workflow` and confirmed `hub.run` plans require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

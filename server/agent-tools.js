@@ -169,13 +169,13 @@ function meshPayload(mesh, extra = {}) {
  * Execute a tool without coupling HTTP and MCP transports.
  * Binary results are kept separate so JSON transports never stringify a Buffer.
  */
-export async function executeAgentTool(name, arguments_ = {}) {
+export async function executeAgentTool(name, arguments_ = {}, context = {}) {
   const args = requireObject(arguments_, "arguments");
   if (typeof name === "string" && WORKSPACE_TOOL_REGISTRY.some((tool) => tool.name === name)) {
     return { payload: await executeWorkspaceTool(name, args), binary: null, mimeType: null };
   }
   if (typeof name === "string" && P2_TOOL_REGISTRY.some((tool) => tool.name === name)) {
-    return { payload: await executeP2Tool(name, args), binary: null, mimeType: null };
+    return { payload: await executeP2Tool(name, args, context), binary: null, mimeType: null };
   }
   if (typeof name === "string" && name.startsWith("web.")) {
     return { payload: await executeWebTool(name, args), binary: null, mimeType: null };
@@ -204,7 +204,7 @@ export async function executeAgentTool(name, arguments_ = {}) {
   if (typeof name === "string" && (name.startsWith("hub.") || name === "tool.make" || name === "tool.benchmark")) {
     const context = {
       listTools: () => listToolRegistry(),
-      executeTool: (toolName, toolArgs) => executeAgentTool(toolName, toolArgs),
+      executeTool: (toolName, toolArgs, toolContext) => executeAgentTool(toolName, toolArgs, toolContext),
     };
     return { payload: await executeHubTool(name, args, context), binary: null, mimeType: null };
   }

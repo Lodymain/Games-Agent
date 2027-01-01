@@ -47,8 +47,10 @@ Use the optimized text for synthesis, but preserve the original text for review.
 Create an original 3D mesh as explicit JSON only. Return vertices as [x,y,z]
 arrays and faces as zero-based vertex-index arrays. Do not use a primitive
 preset or ask for a ready-made model. Keep the topology small enough to inspect,
-then call mesh.create and mesh.export_glb. Return only the tool arguments and
-artifact reference.
+then call mesh.create and mesh.export_glb. For supplied geometry, mesh.doctor may
+report normals, boundary/non-manifold edges, bow-tie vertices, and conservative
+in-memory cleanup; review its repair result and never treat boundary edges as
+closed. Return only the tool arguments and artifact reference.
 ```
 
 ## Compact sprite prompt
@@ -57,7 +59,27 @@ artifact reference.
 Create a pixel sprite as compact JSON. Return width, height, and rows of hex
 RGB/RGBA colors. Use deterministic drawing operations only when needed, then
 call sprite.create or sprite.sheet. Do not return base64 unless explicitly
-requested; return the artifact URL and frame metadata.
+requested; return the artifact URL and frame metadata. Use sprite.timeline for an
+equal-sized JSON/PNG frame sequence with explicit durations and optional bounded
+pixels/PNG. It does not encode GIF, APNG, sprite sheets, or video; no files are
+written by the timeline tool.
+```
+
+## Compact bounded creative and developer tools
+
+```text
+Use mesh.doctor to inspect supplied vertices/faces before export. Normals and
+manifold diagnostics are deterministic heuristics, not a complete geometric
+validator. Repair only exact duplicate/degenerate-face and unused-vertex cleanup;
+non-manifold edges, bow-tie vertices, holes, and orientation require human review.
+Use sprite.timeline for bounded equal-sized frames; PNG input uses the native
+non-interlaced 8-bit subset and optional output remains bounded.
+
+test.generator returns reviewable JSON test specifications only. It never writes
+or executes source/tests. dependency.audit only checks supplied package.json/lock
+structure and optional caller-supplied advisories. It does not install packages,
+run lifecycle scripts, fetch CVEs, or prove that a dependency tree is secure;
+without advisory data its vulnerability status is unknown, not clear.
 ```
 
 ## Compact agent-tool discovery
@@ -161,8 +183,14 @@ authorized:true and allowSideEffects:true. These flags and confirmation are
 caller assertions, not proof of human approval; obtain and record human approval
 through the caller's review process. tool.make returns reviewable templates only:
 it does not write or execute files.
-tool.benchmark discards outputs. No autonomous planner, recursive workflow,
-arbitrary file reads outside the workspace, [LOCAL] P3, [MODELO], [PESADO], or
-new dependency is activated. See ROADMAP.md for current statuses and
-ROADMAP-ANNEX.md for preserved historical requirements.
+tool.benchmark discards outputs. Group 1 additions are bounded subsets: qr.forge
+supports versions 1–4 with L/M only; subtitle.tools handles supplied SRT/VTT text,
+not transcription; schedule.engine calculates UTC cron occurrences but does not
+schedule tasks; webhook.manager signs/verifies supplied HMAC payloads but starts
+no listener or delivery; event.bus is in-memory and its direct mutations require
+confirmation; api.mock generates stubs without a server or external ref fetch.
+No autonomous planner, recursive workflow, arbitrary file reads outside the
+workspace, [LOCAL] P3, [MODELO], [PESADO], or new dependency is activated. See
+ROADMAP.md for current statuses and ROADMAP-ANNEX.md for preserved historical
+requirements.
 ```
