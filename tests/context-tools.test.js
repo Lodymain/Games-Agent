@@ -133,7 +133,7 @@ test("deduplication, summarization, and context management retain explicit limit
 
 test("context tools are available through MCP and HTTP", async (context) => {
   const list = await handleMcpMessage({ jsonrpc: "2.0", id: 201, method: "tools/list" });
-  assert.equal(list.result.tools.length, 93);
+  assert.equal(list.result.tools.length, 97);
   assert.ok(list.result.tools.some((tool) => tool.name === "context.smart_context"));
 
   const discovery = await handleMcpMessage({

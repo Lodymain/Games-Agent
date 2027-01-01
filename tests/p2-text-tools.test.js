@@ -64,7 +64,7 @@ test("ErrorDoctor and QueryOptimizer return compact heuristic diagnostics", asyn
 test("all five tools are wired through agent, MCP, HTTP, and CLI", async (context) => {
   const names = Object.keys(cases);
   const registry = await handleMcpMessage({ jsonrpc: "2.0", id: 700, method: "tools/list" });
-  assert.equal(registry.result.tools.length, 93);
+  assert.equal(registry.result.tools.length, 97);
   for (const name of names) {
     assert.ok(registry.result.tools.some((tool) => tool.name === name), name);
     const direct = await call(name, cases[name]);

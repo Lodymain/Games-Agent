@@ -1,0 +1,84 @@
+import { createSprite, encodePng, setPixel } from "../server/sprite.js";
+
+export function group1Sprite() {
+  const value = createSprite(2, 1);
+  setPixel(value, 0, 0, "#ff0000");
+  setPixel(value, 1, 0, "#0000ff");
+  return value;
+}
+
+export function group1Png(sprite = group1Sprite()) {
+  return encodePng(sprite).toString("base64");
+}
+
+export function group1Sfnt(version = 0x00010000) {
+  const header = Buffer.alloc(12);
+  header.writeUInt32BE(version, 0);
+  header.writeUInt16BE(1, 4);
+  const record = Buffer.alloc(16);
+  record.write("head", 0, "ascii");
+  record.writeUInt32BE(28, 8);
+  record.writeUInt32BE(54, 12);
+  const head = Buffer.alloc(54);
+  head.writeUInt16BE(1000, 18);
+  head.writeInt16BE(-10, 36);
+  head.writeInt16BE(-20, 38);
+  head.writeInt16BE(500, 40);
+  head.writeInt16BE(600, 42);
+  return Buffer.concat([header, record, head]);
+}
+
+export function group1Woff() {
+  const header = Buffer.alloc(44);
+  header.write("wOFF", 0, "ascii");
+  header.writeUInt32BE(0x00010000, 4);
+  header.writeUInt32BE(68, 8);
+  header.writeUInt16BE(1, 12);
+  header.writeUInt32BE(32, 16);
+  const record = Buffer.alloc(20);
+  record.write("head", 0, "ascii");
+  record.writeUInt32BE(64, 4);
+  record.writeUInt32BE(4, 8);
+  record.writeUInt32BE(4, 12);
+  return Buffer.concat([header, record, Buffer.alloc(4)]);
+}
+
+function atom(type, payload = Buffer.alloc(0)) {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(payload.length + 8, 0);
+  header.write(type, 4, "ascii");
+  return Buffer.concat([header, payload]);
+}
+
+export function group1Mp4() {
+  const ftyp = Buffer.alloc(16);
+  ftyp.write("isom", 0, "ascii");
+  ftyp.write("isom", 8, "ascii");
+  ftyp.write("iso2", 12, "ascii");
+  const mvhd = Buffer.alloc(20);
+  mvhd.writeUInt32BE(1000, 12);
+  mvhd.writeUInt32BE(2000, 16);
+  return Buffer.concat([atom("ftyp", ftyp), atom("moov", atom("mvhd", mvhd)), atom("mdat")]);
+}
+
+function ebmlElement(id, value) {
+  const identifier = Buffer.from(id.toString(16), "hex");
+  const size = Buffer.from([0x80 | value.length]);
+  return Buffer.concat([identifier, size, value]);
+}
+
+export function group1Webm() {
+  const payload = Buffer.concat([
+    ebmlElement(0x4286, Buffer.from([1])),
+    ebmlElement(0x4282, Buffer.from("webm", "ascii")),
+    ebmlElement(0x4287, Buffer.from([2])),
+  ]);
+  return Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from([0x80 | payload.length]), payload]);
+}
+
+export const GROUP1_MEDIA_CASES = {
+  "font.inspector": { font: group1Sfnt().toString("base64") },
+  "image.diff": { left: group1Png(), right: group1Png() },
+  "video.metadata": { video: group1Mp4().toString("base64") },
+  "color.extract": { png: group1Png(), maxColors: 8 },
+};
