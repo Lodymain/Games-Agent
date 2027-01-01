@@ -5,7 +5,7 @@ import { executeAgentTool } from "../server/agent-tools.js";
 import { P2_TOOL_REGISTRY } from "../server/p2-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
 import { createXZARVONServer } from "../server/index.js";
-import { GROUP1_API_CASES, GROUP1_DEPENDENCY_CASES, GROUP1_EVENT_CASES, GROUP1_MEDIA_CASES, GROUP1_TEST_CASES, GROUP1_TEXT_CASES } from "./group1-fixtures.js";
+import { GROUP1_API_CASES, GROUP1_CREATIVE_CASES, GROUP1_DEPENDENCY_CASES, GROUP1_EVENT_CASES, GROUP1_MEDIA_CASES, GROUP1_TEST_CASES, GROUP1_TEXT_CASES } from "./group1-fixtures.js";
 
 const audioSamples = Array.from({ length: 160 }, (_, index) => Math.sin(index / 10) * 0.5);
 const cases = {
@@ -15,6 +15,7 @@ const cases = {
   ...GROUP1_API_CASES,
   ...GROUP1_TEST_CASES,
   ...GROUP1_DEPENDENCY_CASES,
+  ...GROUP1_CREATIVE_CASES,
   "regex.genius": { action: "test", pattern: "^\\d+$", text: "123" },
   "diagram.forge": { description: { nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }], edges: [{ from: "a", to: "b" }] } },
   "data.deduplicator": { records: [{ a: 1 }, { a: 1 }, { a: 2 }] },
@@ -65,9 +66,9 @@ function checkResult(name, result) {
   }
 }
 
-test("all 32 local tools are deterministic and return compact JSON-compatible results", async () => {
-  assert.equal(P2_TOOL_REGISTRY.length, 32);
-  assert.equal(new Set(P2_TOOL_REGISTRY.map((tool) => tool.name)).size, 32);
+test("all 34 local tools are deterministic and return compact JSON-compatible results", async () => {
+  assert.equal(P2_TOOL_REGISTRY.length, 34);
+  assert.equal(new Set(P2_TOOL_REGISTRY.map((tool) => tool.name)).size, 34);
   for (const name of Object.keys(cases)) {
     const first = await call(name, cases[name]);
     const second = await call(name, cases[name]);
@@ -129,7 +130,7 @@ test("dispatcher enforces regex, input, and output bounds", async () => {
 
 test("all tools are discoverable and callable through MCP, HTTP, and CLI", async (context) => {
   const listed = await handleMcpMessage({ jsonrpc: "2.0", id: 800, method: "tools/list" });
-  assert.equal(listed.result.tools.length, 105);
+  assert.equal(listed.result.tools.length, 107);
   for (const tool of P2_TOOL_REGISTRY) {
     assert.ok(listed.result.tools.some((entry) => entry.name === tool.name && entry.inputSchema), tool.name);
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 801, method: "tools/call", params: { name: tool.name, arguments: cases[tool.name] } });
@@ -160,6 +161,6 @@ test("all tools are discoverable and callable through MCP, HTTP, and CLI", async
   const cliList = spawnSync(process.execPath, ["cli/tools.js", "tools", "--json"], { encoding: "utf8", timeout: 10000 });
   assert.equal(cliList.status, 0, cliList.stderr);
   const cliTools = JSON.parse(cliList.stdout);
-  assert.equal(cliTools.length, 100);
+  assert.equal(cliTools.length, 102);
   assert.ok(cliTools.some((tool) => tool.name === "waveform.generator"));
 });

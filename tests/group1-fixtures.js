@@ -88,6 +88,24 @@ const webhookBody = "{\"ok\":true}";
 const webhookTimestamp = "2027-01-01T00:00:00.000Z";
 const webhookSignature = `sha256=${createHmac("sha256", "test-secret").update(`${webhookTimestamp}.${webhookBody}`).digest("hex")}`;
 
+export function group1Mesh() {
+  return {
+    vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    faces: [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
+  };
+}
+
+export const GROUP1_CREATIVE_CASES = {
+  "mesh.doctor": { mesh: group1Mesh() },
+  "sprite.timeline": {
+    frames: [
+      { width: 1, height: 1, pixels: [["#ff0000"]], durationMs: 100 },
+      { width: 1, height: 1, pixels: [["#0000ff"]], durationMs: 200 },
+    ],
+    includePixels: true,
+  },
+};
+
 export function group1Metrics() {
   return {
     stats: { language: "javascript", lines: 12, nonEmptyLines: 10, functions: 1, classes: 0, cyclomaticComplexity: 3, imports: 1 },
