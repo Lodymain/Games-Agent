@@ -7,8 +7,8 @@ function printHelp() {
   console.log(`VoiceForge creative tools CLI
 
 Usage:
-  node cli/tools.js tools [--category 3d|sprites|language|web|code|context]
-  node cli/tools.js prompt [--category 3d|sprites|language|web|code|context]
+  node cli/tools.js tools [--category 3d|sprites|language|web|code|context|database]
+  node cli/tools.js prompt [--category 3d|sprites|language|web|code|context|database]
   node cli/tools.js call <tool-name> [json] [--input file.json]
   node cli/tools.js call <tool-name> [json] --output file.obj|file.glb|file.png
 
@@ -19,6 +19,7 @@ Examples:
   node cli/tools.js call web.extract '{"url":"https://example.com","maxTokens":800}'
   node cli/tools.js call code.typescript_ast '{"source":"const answer: number = 42;"}'
   node cli/tools.js call context.json_shrink '{"value":{"empty":null,"keep":42},"removeEmpty":true}'
+  node cli/tools.js call db.sqlite '{"operations":[{"sql":"select 1 as value"}]}'
   node cli/tools.js tools --category sprites
 
 The call command reads JSON from an argument, --input, or stdin. Binary output

@@ -63,8 +63,8 @@ requested; return the artifact URL and frame metadata.
 ## Compact agent-tool discovery
 
 ```text
-Call GET /api/tools/prompt?category=3d, sprites, language, web, code, or context
-before using a tool. Use only the relevant tool names and return compact JSON.
+Call GET /api/tools/prompt?category=3d, sprites, language, web, code, context, or
+database before using a tool. Use only the relevant tool names and return compact JSON.
 Do not repeat full schemas or send unrelated conversation context.
 ```
 
@@ -101,4 +101,16 @@ SemanticDiff is lexical, not model-based semantic equivalence. SmartSummarizer
 is extractive, not generative. Review quality.warnings before using output.
 These tools do not persist memory, access local files, execute code, or perform
 autonomous workflows. See ROADMAP.md for pending capabilities.
+```
+
+## Compact database and multi-language tools
+
+```text
+Use db.sqlite only for isolated in-memory SQLite operations; it does not open
+files and blocks ATTACH, PRAGMA, extensions, and file functions. Use db.postgres
+only with authorized:true and XZARVON_POSTGRES_URL in the runtime environment.
+Never put connection strings in tool arguments or chat. PostgreSQL queries are
+read-only unless allowWrite:true is explicitly authorized. Use code.rust_metrics
+only for static Rust metrics; it requires Rust/Cargo or XZARVON_RUST_BIN and
+does not compile or execute submitted source. Review all warnings before use.
 ```

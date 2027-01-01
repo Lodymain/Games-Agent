@@ -42,6 +42,15 @@ The upstream package describes its code as GNU GPL. Confirm the upstream license
 - Use in VoiceForge: static parsing of JavaScript, JSX, TypeScript, and TSX through `server/typescript-analysis.js`; source is not executed.
 - License text: `licenses/typescript-Apache-2.0.txt`.
 
+## Database and TypeScript runtime adapters
+
+- `pg` 8.23.1 — MIT — PostgreSQL client used by `server/postgres.ts`; license: `licenses/pg-MIT.txt`.
+- `tsx` 4.23.18 — MIT — TypeScript execution for the isolated PostgreSQL adapter; license: `licenses/tsx-MIT.txt`.
+- `pg-mem` 3.0.14 — MIT, development-only — PostgreSQL-compatible tests without an external server; license: `licenses/pg-mem-MIT.txt`.
+- `@types/pg` 8.15.6 and `@types/node` 22.19.1 — MIT, development-only — TypeScript declarations; licenses: `licenses/types-pg-MIT.txt` and `licenses/types-node-MIT.txt`.
+- Sources: https://github.com/brianc/node-postgres, https://github.com/privatenumber/tsx, https://github.com/oguimbal/pg-mem, and https://github.com/DefinitelyTyped/DefinitelyTyped.
+- Transitive dependencies retain their own licenses and notices; see `package-lock.json` for the installed dependency tree.
+
 ## Optional @pedrobef/vozz 0.3.0 adapter
 
 - Package: `@pedrobef/vozz`

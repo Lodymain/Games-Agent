@@ -1,6 +1,7 @@
 import { estimateTokens } from "./token-budget.js";
 import { runPythonAst } from "./python-runner.js";
 import { analyzeJavaScriptLike } from "./typescript-analysis.js";
+import { executeRustMetrics } from "./rust-tools.js";
 
 const MAX_SOURCE_CHARACTERS = 200000;
 const MAX_SYMBOLS = 80;
@@ -94,6 +95,10 @@ export async function executeCodeTool(name, arguments_ = {}) {
       const filename = logicalFilename(args.filename, tsx ? "source.tsx" : "source.ts");
       const analysis = await analyzeJavaScriptLike(source, { language: tsx ? "tsx" : "typescript", filename, includeSymbols });
       return makeResult(tsx ? "typescript-tsx" : "typescript", filename, source, analysis, includeSymbols);
+    }
+    case "code.rust_metrics": {
+      const analysis = await executeRustMetrics(source);
+      return makeResult("rust", logicalFilename(args.filename, "source.rs"), source, analysis, includeSymbols);
     }
     default:
       throw codeError(`Unknown code tool: ${name}`, "CODE_UNKNOWN_TOOL", 404);

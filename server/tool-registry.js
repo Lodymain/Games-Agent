@@ -2,6 +2,7 @@ import { estimateTokens } from "./token-budget.js";
 import { WEB_TOOL_REGISTRY } from "./web-tool-registry.js";
 import { CODE_TOOL_REGISTRY } from "./code-tool-registry.js";
 import { CONTEXT_TOOL_REGISTRY } from "./context-tool-registry.js";
+import { DATABASE_TOOL_REGISTRY } from "./database-tool-registry.js";
 
 const meshSchema = {
   type: "object",
@@ -171,6 +172,7 @@ export const TOOL_REGISTRY = [
   ...WEB_TOOL_REGISTRY,
   ...CODE_TOOL_REGISTRY,
   ...CONTEXT_TOOL_REGISTRY,
+  ...DATABASE_TOOL_REGISTRY,
 ];
 
 export function listToolRegistry(category) {

@@ -4,9 +4,10 @@ This document records the complete requested roadmap without treating planned ca
 
 ## Runtime and safety decisions for this phase
 
-- The existing Node.js application and its TypeScript compiler API are used for JavaScript/TypeScript static parsing.
-- Python 3 is used only by the isolated static Python AST helper; submitted Python source is not executed.
-- Rust/Cargo and PostgreSQL tools are not installed or activated in this environment. SQLite/PostgreSQL manager tools remain pending until their runtime, storage location, credentials, and isolation model are confirmed.
+- The existing Node.js application and its TypeScript compiler API are used for JavaScript/TypeScript static parsing. The PostgreSQL adapter is also implemented in TypeScript with `pg` and `tsx`, and passes `tsc --noEmit` plus `pg-mem` tests.
+- Python 3 is used by the isolated static Python AST helper and the in-memory SQLite bridge. Submitted Python source for AST analysis is not executed; SQLite SQL runs only against `:memory:` with file/extension escape operations blocked.
+- A dependency-free Rust crate and `code.rust_metrics` adapter have been added. Cargo is not installed in this environment and the official download host is unreachable, so Rust compilation remains unverified until Cargo or `XZARVON_RUST_BIN` is available.
+- PostgreSQL requires `authorized:true` and runtime-only `XZARVON_POSTGRES_URL`; no connection string is accepted in tool arguments. Queries are read-only by default and writes require explicit `allowWrite:true`.
 - No general CodeRunner, autonomous browser control, local-file search, scheduler, webhook executor, or arbitrary code-generation tool is activated by this phase.
 - Context tools are deterministic, stateless heuristics. They do not call a generative model, provide embeddings, or prove semantic equivalence.
 - Token values are character-based estimates, not provider billing measurements.
@@ -88,7 +89,7 @@ Legend: **Implemented** = available and tested; **Partial** = related functional
 | CodeArchitect | Pending | Project architecture mapping is not implemented. |
 | QueryOptimizer | Pending | SQL analysis and optimization suggestions are not implemented. |
 | APIInspector | Pending | OpenAPI endpoint/parameter/response inspection is not implemented. |
-| CodeMetrics | Partial | Static parsers report basic counts; complexity, duplication, and quality metrics are not complete. |
+| CodeMetrics | Partial | Static parsers and the Rust metrics core report basic counts; complexity, duplication, and quality metrics are not complete. Rust compilation requires Cargo or `XZARVON_RUST_BIN`. |
 | RegexGenius | Pending | Regex creation, testing, and explanation are not implemented. |
 | DiagramForge | Pending | Mermaid/flowchart generation is not implemented. |
 | SchemaInfer | Pending | Unknown-file schema inference is not implemented. |
@@ -100,7 +101,8 @@ Legend: **Implemented** = available and tested; **Partial** = related functional
 | --- | --- | --- |
 | DataForge | Pending | CSV/JSON/XML/YAML transformation is not implemented. |
 | DataDeduplicator | Pending | Large-record deduplication is not implemented; context deduplication is a separate small-text utility. |
-| SQLiteManager | Pending | No SQLite manager tool is activated; Python's standard library is available for a later isolated implementation. |
+| SQLiteManager | Partial | `db.sqlite` implements isolated in-memory create/insert/query operations through Python. File-backed databases, persistence, backups, and general administration remain pending. |
+| PostgreSQLManager | Partial | `db.postgres` implements authorized TypeScript/`pg` queries with runtime-only configuration and read-only defaults. A live external server was not available for integration testing; `pg-mem` tests cover the adapter. |
 | ConfigManager | Pending | Project configuration management is not implemented. |
 | CacheInspector | Pending | A general cache inspector is not implemented; the audio cache is internal. |
 | BackupEngine | Pending | Backup creation and verification are not implemented. |

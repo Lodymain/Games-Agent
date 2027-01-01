@@ -52,16 +52,23 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - Source is limited to 200,000 characters, filenames are reduced to logical basenames, and diagnostics/symbols are capped to avoid flooding the agent context;
 - These are static analysis tools, not arbitrary code execution, project builders, or security scanners.
 
+### Multi-language runtime adapters
+
+- `db.sqlite` uses Python's standard-library SQLite engine in memory; it does not open database files and blocks file/extension escape operations;
+- `db.postgres` is implemented in TypeScript with `pg` and `tsx`; it requires `authorized:true` and the runtime-only `XZARVON_POSTGRES_URL`, with read-only queries by default;
+- `code.rust_metrics` uses the dependency-free crate in `rust/`; install Rust/Cargo or set `XZARVON_RUST_BIN` to run it, and submitted Rust source is never compiled or executed;
+- TypeScript adapter checks run with `npm run typecheck`; tests use `pg-mem` for PostgreSQL-compatible local validation without external credentials.
+
 ### Context and token tools
 
 - Fourteen `context.*` tools cover SmartContext, DiffAnswer, ContextRecall, ToolRouter, JSONShrink, TokenProfiler, PromptCompiler, ContextBudget, SemanticDiff, ResponseCompressor, PromptOptimizer, ContextDeduplicator, SmartSummarizer, and ContextManager;
 - These phase-one tools are deterministic and stateless; semantic similarity and summaries are explicitly heuristic/extractive, not generative AI or proof of meaning preservation;
 - They do not persist memory, access local files, execute code, or call external services; review `quality.warnings` before using compressed output;
-- The complete roadmap, including pending Rust, SQLite, PostgreSQL, database, multimedia, workflow, and HUB capabilities, is tracked in [ROADMAP.md](ROADMAP.md).
+- The complete roadmap, including pending persistent databases, multimedia, workflow, and HUB capabilities, is tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Agent workflows
 
-- Thirty-nine MCP tools covering audio, mesh, sprites, language, authorized web workflows, programming-language analysis, context optimization, tool discovery, and compact agent prompts;
+- Forty-two MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -70,7 +77,7 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is only required for `code.python_ast`; JavaScript and TypeScript analysis use the bundled npm parser. Rust/Cargo and PostgreSQL are not required for the current context phase; their requested database/runtime integrations remain pending as documented in [ROADMAP.md](ROADMAP.md).
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast` and `db.sqlite`; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
 
 ```bash
 npm install
@@ -122,7 +129,7 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, language, web, code, and context tools:
+List registered mesh, sprite, language, web, code, context, and database tools:
 
 ```bash
 node cli/tools.js tools
@@ -130,6 +137,7 @@ node cli/tools.js tools --category sprites
 node cli/tools.js tools --category web
 node cli/tools.js tools --category code
 node cli/tools.js tools --category context
+node cli/tools.js tools --category database
 node cli/tools.js prompt --category 3d
 ```
 
@@ -173,6 +181,12 @@ Compact a JSON value without executing it:
 
 ```bash
 node cli/tools.js call context.json_shrink '{"value":{"empty":null,"keep":42},"removeEmpty":true}'
+```
+
+Create and query an isolated in-memory SQLite database:
+
+```bash
+node cli/tools.js call db.sqlite '{"operations":[{"sql":"create table notes(id integer primary key, body text)"},{"sql":"insert into notes(body) values (?)","params":["hello"]},{"sql":"select * from notes"}]}'
 ```
 
 For a multi-step login session, use the MCP or HTTP server so the in-memory session ID remains available between calls. `web.login` also accepts `url` for a one-shot CLI request. The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
@@ -339,6 +353,8 @@ curl -X POST http://localhost:8000/api/tools/call \
 
 See [ROADMAP.md](ROADMAP.md) for the full capability plan and the limits of each heuristic.
 
+Database tools use the same endpoint. `db.sqlite` is memory-only; `db.postgres` requires `authorized:true` and the runtime environment variable `XZARVON_POSTGRES_URL`, and never accepts a connection string in tool arguments.
+
 ### Creative brief
 
 ```bash
@@ -375,9 +391,10 @@ The server exposes:
 - `sprite.create`, `sprite.operations`, and `sprite.sheet`;
 - `text.optimize` and `text.quality`;
 - `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` for authorized compact web workflows;
-- `code.python_ast`, `code.javascript_ast`, and `code.typescript_ast` for static Python, JavaScript/JSX, and TypeScript/TSX analysis;
+- `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, and `code.rust_metrics` for static Python, JavaScript/JSX, TypeScript/TSX, and Rust source analysis;
+- `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
 - Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, and `context`).
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, and `database`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -432,7 +449,8 @@ Third-party dependencies retain their own licenses:
 - `mespeak` 2.0.2 — GPL; see `THIRD_PARTY_NOTICES.md` and `licenses/mespeak-GPL-3.0.txt`;
 - `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`;
 - `node-html-parser` 9.1.0 — MIT; see `THIRD_PARTY_NOTICES.md` and `licenses/node-html-parser-MIT.txt`. Its transitive dependencies retain their own licenses;
-- `typescript` 5.9.3 — Apache-2.0; see `THIRD_PARTY_NOTICES.md` and `licenses/typescript-Apache-2.0.txt`.
+- `typescript` 5.9.3 — Apache-2.0; see `THIRD_PARTY_NOTICES.md` and `licenses/typescript-Apache-2.0.txt`;
+- `pg` 8.23.1, `tsx` 4.23.18, and development-only `pg-mem` 3.0.14 / `@types/*` — MIT; see `THIRD_PARTY_NOTICES.md` and the corresponding files in `licenses/`.
 
 **The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
@@ -441,9 +459,11 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, authorized web tools, static code analyzers, context tools, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, web/code/context/database adapters, planning, and shared tools
+rust/         Dependency-free Rust static metrics core and Cargo configuration
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
+tsconfig.json TypeScript adapter type-checking configuration
 recipes/      Compact explicit mesh and sprite inputs
 .claude/      Claude Code skills for narration, mesh, sprites, web research, code analysis, and context optimization
 ROADMAP.md    Complete requested capability list and implementation status
@@ -463,5 +483,6 @@ licenses/     Third-party license texts
 - Web sessions are in memory only; closing a session does not log out the remote site. Keep session IDs private and use a trusted local/server deployment.
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
-- Rust/Cargo, PostgreSQL, persistent memory, general code execution, autonomous browser control, local-file tools, workflows, and the complete XZARVON HUB remain pending in [ROADMAP.md](ROADMAP.md).
+- SQLite tools are memory-only; file-backed SQLite and persistent PostgreSQL deployment require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
+- Persistent memory, general code execution, autonomous browser control, local-file tools, workflows, and the complete XZARVON HUB remain pending in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

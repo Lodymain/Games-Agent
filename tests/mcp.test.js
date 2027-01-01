@@ -8,7 +8,7 @@ test("MCP server lists tools", async () => {
     id: 1,
     method: "tools/list",
   });
-  assert.equal(response.result.tools.length, 39);
+  assert.equal(response.result.tools.length, 42);
   const speechTool = response.result.tools.find((tool) => tool.name === "synthesize_speech");
   assert.ok(speechTool);
   assert.ok(speechTool.inputSchema.properties.bitrate.enum.includes(128));
@@ -22,6 +22,9 @@ test("MCP server lists tools", async () => {
   assert.ok(response.result.tools.some((tool) => tool.name === "code.typescript_ast"));
   assert.ok(response.result.tools.some((tool) => tool.name === "context.smart_context"));
   assert.ok(response.result.tools.some((tool) => tool.name === "context.manager"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "db.sqlite"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "db.postgres"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "code.rust_metrics"));
 });
 
 test("MCP creative tools execute mesh and sprite requests", async () => {

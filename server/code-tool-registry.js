@@ -54,4 +54,14 @@ export const CODE_TOOL_REGISTRY = [
       required: ["source"],
     },
   },
+  {
+    name: "code.rust_metrics",
+    category: "code",
+    description: "Calculate static Rust source metrics through the dependency-free Rust core. Requires Rust/Cargo or XZARVON_RUST_BIN; submitted source is never compiled or executed.",
+    inputSchema: {
+      type: "object",
+      properties: { source: sourceProperties.source },
+      required: ["source"],
+    },
+  },
 ];
