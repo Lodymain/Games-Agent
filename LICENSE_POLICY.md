@@ -12,6 +12,10 @@ VoiceForge's original application code is MIT-licensed in `LICENSE`. This does *
 
 No claim is made that the repository has completed a GPL/LGPL migration. A strict non-GPL redistribution requires a separate review and likely removal or replacement of the affected dependencies and encoder.
 
+## Decision for this PR
+
+For this distribution, retain the current GPL/LGPL dependencies and their notices rather than claiming a permissive-only migration. Vozz remains an optional, separately installed Apache-2.0 provider. Any future non-GPL redistribution requires a separate dependency and asset review.
+
 ## Optional Vozz adapter
 
 - Package: `@pedrobef/vozz` 0.3.0
