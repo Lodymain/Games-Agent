@@ -6,6 +6,7 @@ import { executeP2MediaTool, P2_MEDIA_TOOL_REGISTRY } from "./p2-media-tools.js"
 import { executeGroup1MediaTool, GROUP1_MEDIA_TOOL_REGISTRY } from "./group1-media-tools.js";
 import { executeGroup1TextTool, GROUP1_TEXT_TOOL_REGISTRY } from "./group1-text-tools.js";
 import { executeGroup1EventTool, GROUP1_EVENT_TOOL_REGISTRY } from "./group1-event-tools.js";
+import { executeGroup1ApiTool, GROUP1_API_TOOL_REGISTRY } from "./group1-api-tools.js";
 
 export const P2_TOOL_REGISTRY = [
   ...P2_TEXT_TOOL_REGISTRY,
@@ -15,6 +16,7 @@ export const P2_TOOL_REGISTRY = [
   ...GROUP1_MEDIA_TOOL_REGISTRY,
   ...GROUP1_TEXT_TOOL_REGISTRY,
   ...GROUP1_EVENT_TOOL_REGISTRY,
+  ...GROUP1_API_TOOL_REGISTRY,
 ];
 
 const executors = new Map([
@@ -25,6 +27,7 @@ const executors = new Map([
   [GROUP1_MEDIA_TOOL_REGISTRY, executeGroup1MediaTool],
   [GROUP1_TEXT_TOOL_REGISTRY, executeGroup1TextTool],
   [GROUP1_EVENT_TOOL_REGISTRY, executeGroup1EventTool],
+  [GROUP1_API_TOOL_REGISTRY, executeGroup1ApiTool],
 ]);
 
 const MAX_INPUT_JSON = 1000000;

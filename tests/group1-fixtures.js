@@ -88,6 +88,42 @@ const webhookBody = "{\"ok\":true}";
 const webhookTimestamp = "2027-01-01T00:00:00.000Z";
 const webhookSignature = `sha256=${createHmac("sha256", "test-secret").update(`${webhookTimestamp}.${webhookBody}`).digest("hex")}`;
 
+export function group1OpenApi() {
+  return {
+    openapi: "3.0.0",
+    paths: {
+      "/users/{id}": {
+        get: {
+          operationId: "getUser",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "X-Token", in: "header", schema: { type: "string" } },
+          ],
+          responses: {
+            200: {
+              description: "A user",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/User" } } },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        User: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "integer", minimum: 0 }, name: { type: "string" }, tags: { type: "array", items: { type: "string" } } },
+        },
+      },
+    },
+  };
+}
+
+export const GROUP1_API_CASES = {
+  "api.mock": { document: group1OpenApi(), maxMocks: 1 },
+};
+
 export const GROUP1_EVENT_CASES = {
   "event.bus": { action: "inspect", state: { sequence: 0, topics: [] } },
 };
