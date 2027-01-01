@@ -28,6 +28,8 @@ Examples:
   node cli/tools.js call artifact.save '{"id":"demo","content":"hello","mimeType":"text/plain"}'
   node cli/tools.js call hub.discover '{"query":"DataForge"}'
   node cli/tools.js call hub.run '{"objective":"detect data","steps":[{"tool":"data.detect","args":{"data":"a: 1"}}]}'
+  hub.run side-effecting steps require explicit authorized/allowSideEffects
+  and allowTools; these flags do not prove human approval.
   node cli/tools.js tools --category files
   node cli/tools.js tools --category sprites
 

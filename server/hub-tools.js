@@ -59,7 +59,7 @@ function assertToolAllowed(name, args, tools) {
     && args.allowSideEffects === true
     && Array.isArray(args.allowTools)
     && args.allowTools.includes(name);
-  if (sideEffect && !explicitlyAllowed) throw hubError(`Tool ${name} has side effects; explicit workflow authorization is required.`, "HUB_SIDE_EFFECTS_BLOCKED", 403);
+  if (sideEffect && !explicitlyAllowed) throw hubError(`Tool ${name} has side effects; explicit authorized:true, allowSideEffects:true, and an allowTools entry are required.`, "HUB_SIDE_EFFECTS_BLOCKED", 403);
 }
 
 function discover(args, context) {
@@ -441,12 +441,14 @@ async function run(args, context) {
   }
 
   // confirm:true authorizes only the explicit, non-recursive plan. Side-effecting
-  // tools need independent authorized/allowSideEffects flags and an allowlist entry.
+  // tools need independent authorized/allowSideEffects flags and an explicit,
+  // caller-supplied allowTools entry; never infer that entry from the plan.
+  // These flags are caller assertions, not proof of human approval.
   const authorization = {
     ...input,
     authorized: input.authorized === true,
     allowSideEffects: input.allowSideEffects === true,
-    allowTools: allowTools || steps.map((step) => step.tool),
+    allowTools,
   };
   for (const step of steps) assertToolAllowed(step.tool, authorization, tools);
 
@@ -762,7 +764,7 @@ export const HUB_TOOL_REGISTRY = [
   {
     name: "hub.run",
     category: "hub",
-    description: "HubRun: execute a bounded explicit plan after confirmation; dry-run reports called/avoided tools and verifies results. Confirmation does not authorize side effects; side-effecting steps and ArtifactManager writes require explicit authorized/allowSideEffects flags.",
+    description: "HubRun: execute a bounded explicit plan after confirmation; dry-run reports called/avoided tools and verifies results. Confirmation does not authorize side effects or prove human approval; side-effecting steps require explicit authorized/allowSideEffects flags and an explicit allowTools entry, and ArtifactManager writes require the two authorization flags.",
     inputSchema: {
       type: "object",
       properties: {
@@ -784,7 +786,7 @@ export const HUB_TOOL_REGISTRY = [
             required: ["tool"],
           },
         },
-        confirm: { type: "boolean", default: false },
+        confirm: { type: "boolean", default: false, description: "Confirm plan execution only; does not authorize side effects or prove human approval." },
         maxTokens: { type: "integer", minimum: 1, maximum: 100000 },
         includeOutputs: { type: "boolean" },
         stopOnError: { type: "boolean" },
@@ -792,9 +794,9 @@ export const HUB_TOOL_REGISTRY = [
         saveArtifacts: { type: "boolean" },
         saveOutputs: { type: "boolean", description: "Request output saving; writing requires authorized:true and allowSideEffects:true." },
         verify: { type: "object" },
-        authorized: { type: "boolean", description: "Independent authorization required for side effects; confirm:true does not imply it." },
-        allowSideEffects: { type: "boolean", description: "Explicitly permit side-effecting steps and ArtifactManager writes." },
-        allowTools: { type: "array", maxItems: 100, items: { type: "string" } },
+        authorized: { type: "boolean", description: "Caller assertion required for side effects; confirm:true does not imply it and this flag does not prove human approval." },
+        allowSideEffects: { type: "boolean", description: "Caller assertion permitting side-effecting steps and ArtifactManager writes; does not prove human approval." },
+        allowTools: { type: "array", maxItems: 100, items: { type: "string" }, description: "Explicit caller-supplied allowlist required for every side-effecting step; never inferred from steps." },
       },
       anyOf: [{ required: ["objective", "steps"] }, { required: ["task", "steps"] }],
     },

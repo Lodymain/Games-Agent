@@ -155,9 +155,12 @@ schema-subset checks. hub.run is dry-run by default: review its called/avoided
 plan and supply confirm:true to execute at most 20 explicit steps; it uses
 hub.verify checks and can save compact reports/outputs through ArtifactManager.
 confirm:true does not authorize side effects: side-effecting steps need
-authorized:true, allowSideEffects:true, and an allowTools entry; ArtifactManager
-writes also need authorized:true and allowSideEffects:true. tool.make returns
-reviewable templates only: it does not write or execute files.
+authorized:true, allowSideEffects:true, and an explicit caller-supplied
+allowTools entry (never inferred from steps); ArtifactManager writes also need
+authorized:true and allowSideEffects:true. These flags and confirmation are
+caller assertions, not proof of human approval; obtain and record human approval
+through the caller's review process. tool.make returns reviewable templates only:
+it does not write or execute files.
 tool.benchmark discards outputs. No autonomous planner, recursive workflow,
 arbitrary file reads outside the workspace, [LOCAL] P3, [MODELO], [PESADO], or
 new dependency is activated. See ROADMAP.md for current statuses and

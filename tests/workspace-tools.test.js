@@ -374,6 +374,37 @@ test("hub.run is a confirmed deterministic plan with called/avoided reports and 
   }
 });
 
+test("hub.run requires an explicit allowTools entry for side-effect steps", async (context) => {
+  const artifacts = await temporaryDirectory(context, "xzarvon-hub-allowtools-");
+  preserveEnvironment(context);
+  process.env.XZARVON_ARTIFACT_DIR = artifacts;
+  delete process.env.XZARVON_WORKSPACE_DIR;
+  delete process.env.XZARZON_WORKSPACE_DIR;
+  const step = () => ({ tool: "artifact.save", args: { id: "explicit-allow-tools", content: "approved" } });
+
+  await assert.rejects(call("hub.run", {
+    objective: "missing explicit allowlist",
+    confirm: true,
+    authorized: true,
+    allowSideEffects: true,
+    saveArtifact: false,
+    steps: [step()],
+  }), /allowTools/);
+  await assert.rejects(call("artifact.get", { id: "explicit-allow-tools" }), /not found/i);
+
+  const allowed = await call("hub.run", {
+    objective: "explicit allowlist",
+    confirm: true,
+    authorized: true,
+    allowSideEffects: true,
+    allowTools: ["artifact.save"],
+    saveArtifact: false,
+    steps: [step()],
+  });
+  assert.deepEqual(allowed.called, ["artifact.save"]);
+  assert.equal((await call("artifact.get", { id: "explicit-allow-tools" })).id, "explicit-allow-tools");
+});
+
 test("workspace and hub.run tools are available through MCP, HTTP, and CLI", async (context) => {
   const base = await temporaryDirectory(context, "xzarvon-transports-");
   const root = path.join(base, "root");

@@ -82,7 +82,8 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - `code.metrics` and `code.dependencies` add lexical metrics and static import/require/use mapping without executing source or reading project files;
 - `artifact.save`, `artifact.list`, `artifact.get`, `artifact.delete`, and `artifact.clean` provide local IDs, versions, metadata, registered downloads, and confirmed cleanup through `XZARVON_ARTIFACT_DIR` or `output/`;
 - `hub.discover`, `hub.route`, `hub.workflow`, `hub.run`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, bounded plan execution, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning or recursive workflows;
-- `hub.run` is a dry-run by default and requires `confirm:true` before calling any planned tool. It accepts at most 20 explicit steps, reports `called` and `avoided` tools with reasons, supports data references and the same bounded `hub.verify` checks, and enforces input, output, step, and token limits. A confirmed run requests a compact JSON report through ArtifactManager by default; use `saveArtifact:false` to disable that request, or `saveOutputs:true`/step `save:true` to request successful outputs too. `saveArtifacts:true` enables both. `confirm:true` does not authorize side effects: side-effecting planned tools require independent `authorized:true`, `allowSideEffects:true`, and an `allowTools` entry, and ArtifactManager report/output writes also require `authorized:true` and `allowSideEffects:true` (otherwise they are reported as blocked);
+- `hub.run` is a dry-run by default and requires `confirm:true` before calling any planned tool. It accepts at most 20 explicit steps, reports `called` and `avoided` tools with reasons, supports data references and the same bounded `hub.verify` checks, and enforces input, output, step, and token limits. A confirmed run requests a compact JSON report through ArtifactManager by default; use `saveArtifact:false` to disable that request, or `saveOutputs:true`/step `save:true` to request successful outputs too. `saveArtifacts:true` enables both;
+- For confirmed execution, every side-effecting step requires independent `authorized:true`, `allowSideEffects:true`, and an explicit caller-supplied `allowTools` entry containing that tool; the allowlist is never inferred from `steps`. ArtifactManager report/output writes also require `authorized:true` and `allowSideEffects:true` (otherwise they are reported as blocked). `confirm:true` and the authorization/allowlist flags are caller assertions, not proof of human approval; the caller must obtain and record human approval through its own review process;
 - `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, generative capabilities, heavyweight integrations, and new dependencies remain pending. See [ROADMAP.md](ROADMAP.md) for exact statuses and limitations.
 
 ### Confined workspace files and read-only Git
@@ -125,6 +126,7 @@ node cli/tools.js call regex.genius '{"action":"test","pattern":"^\\d+$","text":
 node cli/tools.js call waveform.generator '{"durationSeconds":0.01,"sampleRate":8000,"frequency":440}'
 # Dry-run: no tool is called; add "confirm":true only after reviewing the plan.
 # Side-effecting steps and ArtifactManager writes also require explicit authorization.
+# Authorization flags are caller assertions, not proof of human approval.
 node cli/tools.js call hub.run '{"objective":"detect data","steps":[{"tool":"data.detect","args":{"data":"a: 1"}}],"saveArtifact":false}'
 ```
 
