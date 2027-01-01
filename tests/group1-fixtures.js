@@ -88,6 +88,10 @@ const webhookBody = "{\"ok\":true}";
 const webhookTimestamp = "2027-01-01T00:00:00.000Z";
 const webhookSignature = `sha256=${createHmac("sha256", "test-secret").update(`${webhookTimestamp}.${webhookBody}`).digest("hex")}`;
 
+export const GROUP1_EVENT_CASES = {
+  "event.bus": { action: "inspect", state: { sequence: 0, topics: [] } },
+};
+
 export const GROUP1_TEXT_CASES = {
   "qr.forge": { text: "HELLO", format: "text", version: 1, errorCorrection: "L" },
   "subtitle.tools": { action: "convert", text: "1\n00:00:00,000 --> 00:00:02,000\nHello\n", to: "vtt" },

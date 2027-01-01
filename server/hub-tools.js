@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 import { estimateTokens } from "./token-budget.js";
 import { validateSchema, verifyResult } from "./validation.js";
 import { assertSafeKeys, canonicalize, sha256, stableJson } from "./p2-utils.js";
+import { createEventBus } from "./group1-event-tools.js";
 
 const MAX_STEPS = 20;
 const MAX_CANDIDATES = 100;
@@ -280,9 +281,9 @@ function validateRunArguments(definition, args, index, skipReferences = false) {
   }
 }
 
-async function executeRunWithBinary(context, name, args) {
+async function executeRunWithBinary(context, name, args, eventBus) {
   if (typeof context.executeTool !== "function") throw hubError("Tool dispatcher is unavailable.", "HUB_DISPATCH_UNAVAILABLE", 503);
-  const dispatched = await context.executeTool(name, args);
+  const dispatched = await context.executeTool(name, args, { eventBus, confirmed: true });
   return {
     result: dispatched && Object.hasOwn(dispatched, "payload") ? dispatched.payload : dispatched,
     binary: dispatched?.binary || null,
@@ -453,6 +454,7 @@ async function run(args, context) {
   for (const step of steps) assertToolAllowed(step.tool, authorization, tools);
 
   const history = Array(steps.length);
+  const eventBus = createEventBus();
   const summaries = [];
   const called = [];
   const calledIndexes = new Set();
@@ -494,7 +496,7 @@ async function run(args, context) {
     seenCalls.set(callKey, index);
     processed.add(index);
     let dispatched;
-    try { dispatched = await executeRunWithBinary(context, step.tool, resolvedArgs); } catch (error) {
+    try { dispatched = await executeRunWithBinary(context, step.tool, resolvedArgs, eventBus); } catch (error) {
       called.push(step.tool);
       calledIndexes.add(index);
       history[index] = { index, tool: step.tool, result: undefined };
