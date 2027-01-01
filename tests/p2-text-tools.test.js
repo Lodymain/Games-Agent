@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 const cases = {
   "regex.genius": { action: "test", pattern: "^\\d+$", text: "123" },
@@ -80,7 +80,7 @@ test("all five tools are wired through agent, MCP, HTTP, and CLI", async (contex
   assert.ok(discovered.result.structuredContent.tools.some((tool) => tool.name === "regex.genius"));
   assert.equal(discovered.result.structuredContent.tools.find((tool) => tool.name === "regex.genius").inputSchema, undefined);
 
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}`;

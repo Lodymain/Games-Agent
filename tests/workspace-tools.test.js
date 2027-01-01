@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { access, chmod, mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 import { TOOL_REGISTRY } from "../server/tool-registry.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -430,7 +430,7 @@ test("workspace and hub.run tools are available through MCP, HTTP, and CLI", asy
   assert.equal(mcpPreview.error, undefined);
   assert.equal(mcpPreview.result.structuredContent.enabled, true);
 
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); }));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;

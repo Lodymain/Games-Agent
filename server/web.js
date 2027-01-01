@@ -19,7 +19,7 @@ const DEFAULT_TIMEOUT_MS = 10000;
 const MAX_REDIRECTS = 5;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const SESSION_TTL_MS = 30 * 60 * 1000;
-const PASSWORD_ENV_PATTERN = /^VOICEFORGE_WEB_PASSWORD(?:_[A-Z0-9_]+)?$/;
+const PASSWORD_ENV_PATTERN = /^XZARVON_WEB_PASSWORD(?:_[A-Z0-9_]+)?$/;
 const sessions = new Map();
 
 function webError(message, code = "WEB_ERROR", statusCode = 400) {
@@ -255,7 +255,7 @@ async function fetchPage(session, target, options = {}) {
     await assertUrlAllowed(currentUrl, session.allowPrivateNetwork);
     const headers = {
       accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1",
-      "user-agent": "VoiceForge-Web/1.0",
+      "user-agent": "XZARVON-Web/1.0",
     };
     const cookie = cookieHeader(session, currentUrl);
     if (cookie) headers.cookie = cookie;
@@ -466,7 +466,7 @@ async function submitTool(args) {
 async function loginTool(args) {
   if (args.authorized !== true) throw webError("authorized=true is required before logging in.", "WEB_AUTHORIZATION_REQUIRED", 403);
   if (typeof args.passwordEnv !== "string" || !PASSWORD_ENV_PATTERN.test(args.passwordEnv)) {
-    throw webError("passwordEnv must name a dedicated VOICEFORGE_WEB_PASSWORD environment variable.");
+    throw webError("passwordEnv must name a dedicated XZARVON_WEB_PASSWORD environment variable.");
   }
   const username = args.username ?? args.email;
   const password = process.env[args.passwordEnv];

@@ -29,6 +29,20 @@ test("MCP server lists tools", async () => {
   assert.ok(response.result.tools.some((tool) => tool.name === "knowledge.graph"));
 });
 
+test("MCP server identifies as XZARVON", async () => {
+  const response = await handleMcpMessage({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "branding-test", version: "1.0.0" },
+    },
+  });
+  assert.equal(response.result.serverInfo.name, "XZARVON");
+});
+
 test("MCP creative tools execute mesh and sprite requests", async () => {
   const meshResponse = await handleMcpMessage({
     jsonrpc: "2.0",

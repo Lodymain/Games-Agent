@@ -70,7 +70,7 @@ export const WEB_TOOL_REGISTRY = [
   {
     name: "web.submit",
     category: "web",
-    description: "Submit an authorized HTTPS form from the current page with runtime values. Hidden fields are preserved internally; known values are redacted from responses and are not logged by VoiceForge.",
+    description: "Submit an authorized HTTPS form from the current page with runtime values. Hidden fields are preserved internally; known values are redacted from responses and are not logged by XZARVON.",
     inputSchema: {
       type: "object",
       properties: {
@@ -106,7 +106,7 @@ export const WEB_TOOL_REGISTRY = [
         passwordField: { type: "string", description: "Input name; auto-detects password, passwd, or pwd by default." },
         passwordEnv: {
           type: "string",
-          description: "Dedicated environment variable name (VOICEFORGE_WEB_PASSWORD or VOICEFORGE_WEB_PASSWORD_SITE). The value is never included in tool input, output, or logs.",
+          description: "Dedicated environment variable name (XZARVON_WEB_PASSWORD or XZARVON_WEB_PASSWORD_SITE). The value is never included in tool input, output, or logs.",
         },
         authorized: { type: "boolean", enum: [true], description: "Confirm the caller owns or is authorized to use this account." },
         followupUrl: { type: "string", description: "Optional protected page to fetch after submitting, for verification." },

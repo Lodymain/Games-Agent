@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 const pythonAvailable = spawnSync("python3", ["--version"], { stdio: "ignore" }).status === 0;
 const pythonSkip = pythonAvailable ? false : "Python 3 is required for this test";
@@ -114,7 +114,7 @@ test("code tools are discoverable and executable through MCP", async () => {
 });
 
 test("code tools execute through the HTTP generic tool endpoint", async (context) => {
-  const app = createVoiceForgeServer();
+  const app = createXZARVONServer();
   await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => {
     app.close(resolve);

@@ -2,7 +2,7 @@
 
 ## Current distribution status
 
-VoiceForge's original application code is MIT-licensed in `LICENSE`. This does **not** make the complete dependency tree permissive.
+XZARVON's original application code is MIT-licensed in `LICENSE`. This does **not** make the complete dependency tree permissive.
 
 | Component | Current status | Consequence |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ These are research notes, not claims that a candidate is safe for every use:
 
 1. Identify every bundled dependency and any separately installed optional provider.
 2. Keep upstream copyright, license, and attribution notices with the distributed files.
-3. Record modifications and do not imply that third-party works are MIT-licensed by VoiceForge.
+3. Record modifications and do not imply that third-party works are MIT-licensed by XZARVON.
 4. Review source-offer and relinking obligations for GPL/LGPL components before combining or redistributing them.
 5. Review model-weight and dataset licenses separately from software licenses.
 6. If strict permissive licensing is a requirement, remove or replace the GPL/LGPL path and validate the replacement's complete dependency and asset notices.

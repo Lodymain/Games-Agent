@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { P2_TOOL_REGISTRY } from "../server/p2-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 const audioSamples = Array.from({ length: 160 }, (_, index) => Math.sin(index / 10) * 0.5);
 const cases = {
@@ -136,7 +136,7 @@ test("all tools are discoverable and callable through MCP, HTTP, and CLI", async
     assert.equal(summary.inputSchema, undefined, tool.name);
   }
 
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}`;

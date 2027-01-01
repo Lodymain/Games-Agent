@@ -6,7 +6,7 @@ import { WORKSPACE_TOOL_REGISTRY } from "../server/workspace.js";
 import { buildToolPrompt, listToolRegistry } from "../server/tool-registry.js";
 
 function printHelp() {
-  console.log(`VoiceForge creative tools CLI
+  console.log(`XZARVON creative tools CLI
 
 Usage:
   node cli/tools.js tools [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub|files]
@@ -122,6 +122,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`VoiceForge tools CLI error: ${error.message}`);
+  console.error(`XZARVON tools CLI error: ${error.message}`);
   process.exitCode = 1;
 });

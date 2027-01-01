@@ -184,7 +184,7 @@ export async function handleMcpMessage(message) {
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "voiceforge", version: "1.0.0" },
+        serverInfo: { name: "XZARVON", version: "1.0.0" },
       },
     };
   }

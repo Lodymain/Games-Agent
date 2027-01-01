@@ -1,6 +1,6 @@
 # High-quality narration prompt
 
-Use this prompt with Claude Code or another AI agent before sending the final text to VoiceForge.
+Use this prompt with Claude Code or another AI agent before sending the final text to XZARVON.
 
 ```text
 You are a senior narration writer and audio producer.
@@ -75,7 +75,7 @@ Use only sites and accounts you are authorized to access. Fetch with web.navigat
 and request a modest maxTokens budget. Return extracted facts and source URLs,
 not raw HTML, cookies, passwords, or form values. Review quality.warnings before
 using the content. For login, use web.login with passwordEnv set to
-VOICEFORGE_WEB_PASSWORD_SITE and authorized:true; never ask for a password in chat or bypass CAPTCHA/2FA.
+XZARVON_WEB_PASSWORD_SITE and authorized:true; never ask for a password in chat or bypass CAPTCHA/2FA.
 Close the session when done.
 ```
 

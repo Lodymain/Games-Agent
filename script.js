@@ -265,7 +265,7 @@ function setTheme(theme) {
   elements.themeToggle.innerHTML = theme === "dark" ? '<span aria-hidden="true">☀</span>' : '<span aria-hidden="true">☾</span>';
   elements.themeToggle.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
   try {
-    localStorage.setItem("voiceforge-theme", theme);
+    localStorage.setItem("xzarvon-theme", theme);
   } catch {
     // The theme still works without local storage.
   }
@@ -273,7 +273,7 @@ function setTheme(theme) {
 
 let initialTheme = "dark";
 try {
-  initialTheme = localStorage.getItem("voiceforge-theme") || "dark";
+  initialTheme = localStorage.getItem("xzarvon-theme") || "dark";
 } catch {
   // Use the dark theme by default.
 }

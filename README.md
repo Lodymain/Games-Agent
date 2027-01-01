@@ -1,6 +1,8 @@
 # XZARVON
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, includes deterministic context/token optimization tools, and adds persistent SQLite-backed memory and knowledge tools. Video generation is not part of this project.
+<img src="assets/xzarvon-icon.png" alt="XZARVON official icon" width="128" height="128" />
+
+XZARVON is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, includes deterministic context/token optimization tools, and adds persistent SQLite-backed memory and knowledge tools. Video generation is not part of this project.
 
 The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration, web and context planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English. See [ROADMAP.md](ROADMAP.md) for the complete requested capability list and its implementation status.
 
@@ -150,7 +152,7 @@ npm install
 npm start
 ```
 
-The server listens on `0.0.0.0:8000`. Open the VoiceForge preview in the workspace or visit the address shown in the terminal.
+The server listens on `0.0.0.0:8000`. Open the XZARVON preview in the workspace or visit the address shown in the terminal.
 
 Run the tests:
 
@@ -170,7 +172,7 @@ The browser studio contains four workspaces:
 Generate WAV audio from an argument:
 
 ```bash
-node cli/index.js "Hello from VoiceForge" --voice en-us --format wav
+node cli/index.js "Hello from XZARVON" --voice en-us --format wav
 ```
 
 Generate MP3 audio from a text file (the optional bitrate defaults to 128 kbps):
@@ -404,10 +406,10 @@ The response contains a `sessionId`, compact text, links, form metadata, token m
 For an authorized server-rendered login, set the password in the **server process environment**, not in the HTTP request:
 
 ```bash
-export VOICEFORGE_WEB_PASSWORD_SITE='replace-with-a-runtime-secret'
+export XZARVON_WEB_PASSWORD_SITE='replace-with-a-runtime-secret'
 ```
 
-Then call `web.login` with `passwordEnv: "VOICEFORGE_WEB_PASSWORD_SITE"`, `username`, `authorized: true`, and the current `sessionId`. Hidden form fields are submitted internally; known passwords and submitted values are redacted from the response. Review any remote page content before sharing it. `followupUrl` can be used to verify a protected page; a successful HTTP response is not proof that authentication succeeded.
+Then call `web.login` with `passwordEnv: "XZARVON_WEB_PASSWORD_SITE"`, `username`, `authorized: true`, and the current `sessionId`. Hidden form fields are submitted internally; known passwords and submitted values are redacted from the response. Review any remote page content before sharing it. `followupUrl` can be used to verify a protected page; a successful HTTP response is not proof that authentication succeeded.
 
 Only use this with sites and accounts you are authorized to access. The tool does not bypass CAPTCHA, 2FA, or JavaScript-only authentication. Local/private addresses require an explicit `allowPrivateNetwork: true` and are intended for local tests.
 
@@ -466,9 +468,9 @@ Example client configuration:
 ```json
 {
   "mcpServers": {
-    "voiceforge": {
+    "xzarvon": {
       "command": "node",
-      "args": ["/absolute/path/to/voiceforge/mcp/server.js"]
+      "args": ["/absolute/path/to/XZARVON/mcp/server.js"]
     }
   }
 }
@@ -535,7 +537,7 @@ This provider is not installed by the main `npm install`, is Portuguese-only, an
 
 ## Licenses and compliance
 
-Original VoiceForge application code is distributed under the MIT license in `LICENSE`.
+Original XZARVON application code is distributed under the MIT license in `LICENSE`.
 
 Third-party dependencies retain their own licenses:
 
@@ -547,7 +549,7 @@ Third-party dependencies retain their own licenses:
 
 **The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
-VoiceForge does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
+XZARVON does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
 
 ## Project structure
 
@@ -561,7 +563,8 @@ recipes/      Compact explicit mesh and sprite inputs
 .claude/      Claude Code skills for narration, mesh, sprites, web research, code analysis, and context optimization
 ROADMAP.md    Current Portuguese capability list and implementation status
 ROADMAP-ANNEX.md  Preserved historical requirements and phase decisions
-public files  index.html, styles.css, script.js, creative.js, and favicon.svg
+assets/       Original XZARVON icon, preserved byte-for-byte
+public files  index.html, styles.css, script.js, and creative.js
 tests/        Node test runner tests
 licenses/     Third-party license texts
 ```

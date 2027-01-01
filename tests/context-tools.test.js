@@ -4,7 +4,7 @@ import { executeAgentTool } from "../server/agent-tools.js";
 import { executeContextTool } from "../server/context-tools.js";
 import { estimateTokens } from "../server/token-budget.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 async function call(name, args) {
   return (await executeAgentTool(name, args)).payload;
@@ -153,7 +153,7 @@ test("context tools are available through MCP and HTTP", async (context) => {
   assert.equal(mcpResult.error, undefined);
   assert.deepEqual(mcpResult.result.structuredContent.value, { b: 1 });
 
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => {
     server.close(resolve);
