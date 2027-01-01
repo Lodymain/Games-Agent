@@ -21,9 +21,9 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 - `db.postgres` exige `authorized:true` e `XZARVON_POSTGRES_URL` apenas em tempo de execução. Consultas são somente leitura por omissão; escritas exigem `allowWrite:true`. Não há integração PostgreSQL real validada; os testes usam `pg-mem`.
 - `code.rust_metrics` exige Rust/Cargo ou `XZARVON_RUST_BIN`. A cadeia de ferramentas não está disponível e a compilação Rust não está validada.
 - Tokens são estimativas por caracteres, não faturação. As heurísticas não fornecem modelos de embedding nem equivalência semântica garantida.
-- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem 93 ferramentas: 88 no dispatcher e cinco utilitários MCP (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
-- A fase atual adiciona 20 tools locais determinísticas, seis tools de workspace confinado e o executor explícito `hub.run`. Recebem argumentos JSON com schemas e limites de entrada/saída e estão disponíveis por dispatcher, MCP, HTTP e CLI. As tools de workspace só leem dentro de `XZARVON_WORKSPACE_DIR`; não executam código fornecido, não fazem rede, agendamento ou webhooks.
-- Quando uma capability pedida já tinha implementação, não foi criado um alias duplicado. As implementações antigas continuam por compatibilidade; as capabilities parciais não completadas ficam identificadas abaixo e as 20 tools novas usam capacidades locais pendentes ou complementam `DataDeduplicator`.
+- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem **107 ferramentas: 102 no dispatcher/CLI e cinco utilitários MCP** (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
+- A fase atual tem 34 tools P2 locais determinísticas (as 20 originais mais as 14 do Grupo 1 de 2), seis tools de workspace confinado e o executor explícito `hub.run`. Recebem argumentos JSON com schemas e limites de entrada/saída e estão disponíveis por dispatcher, MCP, HTTP e CLI. As tools de workspace só leem dentro de `XZARVON_WORKSPACE_DIR`; as tools do Grupo 1 não executam código fornecido, não faz rede, não iniciam daemons/listeners e não têm scheduler ou entrega persistente de webhooks.
+- Quando uma capability pedida já tinha implementação, não foi criado um alias duplicado. As implementações antigas continuam por compatibilidade; as capabilities parciais não completadas ficam identificadas abaixo. As 14 tools do Grupo 1 complementam implementações existentes e têm estados e limites próprios na tabela seguinte.
 
 ## Nova fase P2 — 20 tools locais
 
@@ -34,7 +34,7 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 | `data.deduplicator` | DataDeduplicator | Implementado com limites: JSON/linhas fornecidos; streaming de ficheiros grandes fica pendente |
 | `error.doctor` | ErrorDoctor | Implementado: classificação heurística; não executa código nem devolve stack trace |
 | `query.optimizer` | QueryOptimizer | Implementado: análise lexical SQL; não liga nem executa uma base de dados |
-| `color.lab` | ColorLab | Implementado para cores fornecidos: paleta e WCAG; extração de cores de imagens fica pendente |
+| `color.lab` | ColorLab | Implementado para cores fornecidos: paleta e WCAG; extração geral de imagens fica pendente, com `color.extract` limitado a PNG bounded descrito abaixo |
 | `config.manager` | ConfigManager | Implementado para JSON em memória; gestão de ficheiros de configuração fica pendente |
 | `cache.inspector` | CacheInspector | Implementado para metadados fornecidos; inspeção geral de cache/disco fica pendente |
 | `decision.engine` | DecisionEngine | Implementado: pesos e riscos determinísticos; a decisão requer revisão humana |
@@ -49,6 +49,29 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 | `code.architect` | CodeArchitect | Implementado para fonte fornecido; leitura de projeto e execução de código ficam pendentes |
 | `audio.splitter` | AudioSplitter | Implementado para PCM WAV base64/amostras; áudio opcional limitado a 24 KiB |
 | `waveform.generator` | WaveformGenerator | Implementado: SVG/JSON de amostras ou senoide; não grava ficheiros de áudio |
+
+## Grupo 1 de 2 — 14 tools locais determinísticas
+
+Estas tools foram adicionadas nesta PR e estão registadas no dispatcher, MCP, HTTP e CLI. **Implementado** significa que o subconjunto descrito está disponível e testado; **Parcial** significa que a capability completa pedida ainda não está concluída. Nenhuma tool nova usa modelo generativo, rede, execução de código supplied ou daemon.
+
+| Tool | Estado | Implementação e limites reais |
+| --- | --- | --- |
+| `qr.forge` | Parcial | QR nativo em SVG/texto, byte mode, versions 1–4 e níveis L/M; sem ECI, Kanji, structured append, micro QR ou níveis Q/H. |
+| `font.inspector` | Parcial | Headers e tables TTF/OTF/WOFF e nomes disponíveis a partir de base64 bounded; sem WOFF2, renderização, glyph shaping ou validação completa da fonte. |
+| `image.diff` | Parcial | Comparação RGBA de PNG não interlaced 8-bit com zlib nativo; outros formatos, PNG interlaced e composição alfa não são suportados. |
+| `video.metadata` | Parcial | Atoms MP4/MOV e header EBML WebM bounded; tracks, clusters, codecs, duração completa e decodificação de media ficam pendentes. |
+| `event.bus` | Parcial | Pub/sub em memória bounded, com confirmação standalone e bus isolado por `hub.run`; sem bus persistente, distribuído ou daemon. |
+| `schedule.engine` | Parcial | Calcula até 100 próximas execuções de cron de cinco campos em UTC, com pesquisa bounded de oito anos; sem scheduler, tarefas persistentes, segundos ou fusos/DST. |
+| `webhook.manager` | Parcial | Assina e verifica HMAC-SHA256 com janela temporal e IDs de replay supplied; sem listener, delivery, rede ou armazenamento persistente de replay. |
+| `subtitle.tools` | Parcial | Parse, conversão e shift de SRT/VTT supplied bounded; transcrição, styling engine e streams assíncronos ficam pendentes. |
+| `api.mock` | Parcial | Stubs determinísticos de OpenAPI/Swagger JSON com refs locais bounded; refs externas não são fetched e não há listener/servidor. |
+| `color.extract` | Parcial | Paleta exata ou median-cut de PNG bounded; PNG não interlaced 8-bit apenas e median-cut é aproximado. |
+| `mesh.doctor` | Parcial | Normals, edge/vertex-link manifold checks e repair conservador em memória; sem fecho automático de buracos, orientação/rewrite completo ou validação geométrica plena. |
+| `sprite.timeline` | Parcial | Sequência JSON de frames supplied, com durações, hashes e pixels/PNG opcional bounded; frames devem ter dimensões iguais e não há GIF/APNG/video. |
+| `test.generator` | Parcial | Especificações JSON de testes a partir de `code.metrics`/`code.architect` ou análise lexical supplied; testes não são escritos nem executados e requerem revisão. |
+| `dependency.audit` | Parcial | Consistência estática de `package.json`/lock e advisories opcionalmente supplied; sem base CVE, install, execução de lifecycle scripts ou garantia de ausência de vulnerabilidades. |
+
+Limites globais novos incluem entrada JSON de 1.000.000 caracteres e saída de 100.000 caracteres no dispatcher P2, binários bounded a 8 MiB nos inspetores de mídia, e os limites específicos de cada tabela acima. Escritas continuam restritas ao workspace confinado/ArtifactManager; as tools deste grupo devolvem resultados em memória e não escrevem ficheiros.
 
 ## 1. Tokens e contexto
 
@@ -107,9 +130,9 @@ Não há armazenamento PostgreSQL real para a memória nem políticas automátic
 | --- | --- | --- |
 | WorkflowEngine | Implementado (limitado) | `hub.workflow` e `hub.run`; planos explícitos, confirmação e sem recursão/autonomia |
 | TaskDecomposer | Parcial | `task.decomposer`; grafos fornecidos, sem planeamento autónomo ou scheduler |
-| ScheduleEngine | Pendente | Tarefas agendadas não suportadas |
-| WebhookManager | Pendente | Webhooks não suportados |
-| EventBus | Pendente | Eventos entre ferramentas não suportados |
+| ScheduleEngine | Parcial | `schedule.engine`; próximos cron UTC em memória, sem scheduler persistente |
+| WebhookManager | Parcial | `webhook.manager`; assinatura/verificação HMAC supplied, sem listener ou delivery |
+| EventBus | Parcial | `event.bus`; pub/sub em memória bounded e isolado por `hub.run`, sem bus persistente/distribuído |
 | BatchProcessor | Implementado (limitado) | `batch.processor`; operações fixas em JSON e ficheiros limitados do workspace, sem autonomia |
 | ToolMaker | Parcial | `tool.make`; apenas modelos para revisão |
 | ToolBenchmark | Implementado (local) | `tool.benchmark`; duração e memória locais |
@@ -139,8 +162,8 @@ O HUB continua **parcial** como orquestrador autónomo completo; `hub.run` execu
 | --- | --- | --- |
 | GitPilot | Implementado (limitado) | `git.pilot`; diff/log fornecidos ou log/diff somente leitura confinado no workspace; outros comandos Git pendentes |
 | ErrorDoctor | Implementado (local) | `error.doctor`; diagnóstico heurístico de erros supplied, sem execução de código |
-| DependencyMapper | Parcial | `code.dependencies`; importações estáticas de fontes fornecidos |
-| TestGenerator | Parcial | `tool.make`; apenas modelos de teste |
+| DependencyMapper | Parcial | `code.dependencies`; importações estáticas de fontes fornecidos; `dependency.audit` faz verificação estrutural parcial de manifests/lock e advisories supplied |
+| TestGenerator | Parcial | `test.generator` e `tool.make`; gera especificações/modelos para revisão, sem escrever ou executar testes |
 | CodeArchitect | Parcial | `code.architect`; grafo lexical de fonte supplied, sem leitura de projeto |
 | QueryOptimizer | Parcial | `query.optimizer`; sugestões lexicais SQL, sem conexão/execução de base de dados |
 | APIInspector | Implementado (local) | `api.inspector`; inspeção de OpenAPI/Swagger JSON supplied, sem rede |
@@ -167,26 +190,26 @@ O HUB continua **parcial** como orquestrador autónomo completo; `hub.run` execu
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| AutoSubtitle | Pendente | Transcrição para SRT/VTT não suportada |
+| AutoSubtitle | Parcial | `subtitle.tools`; SRT/VTT supplied convertido e shifted, sem transcrição/styling |
 | AudioCleaner | Pendente | Redução de ruído não suportada |
-| AudioSplitter | Implementado (local) | `audio.splitter`; segmentação de PCM WAV base64/amostras supplied, sem leitura de ficheiros arbitrários |
-| WaveformGenerator | Implementado (local) | `waveform.generator`; SVG/JSON de amostras ou senoide supplied |
+| AudioSplitter | Implementado (limitado) | `audio.splitter`; segmentação de PCM WAV base64/amostras supplied, sem leitura de ficheiros arbitrários |
+| WaveformGenerator | Implementado (limitado) | `waveform.generator`; SVG/JSON de amostras ou senoide supplied |
 | VideoFrames | Pendente | Extração de fotogramas não suportada |
-| VideoMetadata | Pendente | Metadados de vídeo não suportados |
+| VideoMetadata | Parcial | `video.metadata`; atoms MP4/MOV e cabeçalho EBML WebM bounded, sem decodificação/duração completa |
 | ImageUpscaler | Pendente | Melhoria de resolução não suportada |
-| ImageDiff | Pendente | Comparação de imagens não suportada |
+| ImageDiff | Parcial | `image.diff`; comparação RGBA de PNG não interlaced 8-bit, não outros formatos |
 | BackgroundRemover | Pendente | Remoção de fundo não suportada |
-| QRForge | Pendente | Códigos QR não suportados |
-| FontInspector | Pendente | Inspeção de fontes não suportada |
-| ColorLab | Parcial | `color.lab`; paletas/WCAG para cores supplied, sem extração de imagens |
+| QRForge | Parcial | `qr.forge`; SVG/texto QR byte mode, versions 1–4 L/M; sem levels Q/H ou resources avançados |
+| FontInspector | Parcial | `font.inspector`; headers/names TTF/OTF/WOFF bounded, sem WOFF2, shaping ou renderização |
+| ColorLab | Parcial | `color.lab`; paletas/WCAG para cores supplied e `color.extract` para paleta de PNG bounded, sem descodificador geral de imagem |
 | Screenshot2Code | Pendente | Conversão de captura de ecrã para interface não suportada |
 
 ## 8. 3D, sprites e ferramentas criativas
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| SpriteAnimator | Parcial | folhas de sprites; linha temporal/GIF pendentes |
-| MeshDoctor | Parcial | estatísticas básicas de malla; normais/validação/reparação pendentes |
+| SpriteAnimator | Parcial | `sprite.sheet` e `sprite.timeline`; linha temporal JSON de frames supplied com pixels/PNG bounded, sem GIF/APNG/video |
+| MeshDoctor | Parcial | `mesh.doctor`; normais, análise manifold e repair conservador em memória, sem fecho automático de buracos |
 
 ## 9. Web e informação
 
@@ -221,6 +244,6 @@ O HUB continua **parcial** como orquestrador autónomo completo; `hub.run` execu
 
 ## 12. Objetivo final
 
-A plataforma universal, com menos desperdício de tokens, menos chamadas, automação, ferramentas externas, ficheiros multi-formato, fluxos completos, MCP e integração com agentes/modelos, **continua incompleta**. `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, modelos generativos, execução de código fornecido, navegador autónomo, ferramentas arbitrárias de ficheiros, agendador/webhooks e integrações pesadas ficam pendentes.
+A plataforma universal, com menos desperdício de tokens, menos chamadas, automação, ferramentas externas, ficheiros multi-formato, fluxos completos, MCP e integração com agentes/modelos, **continua incompleta**. `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, modelos generativos, execução de código fornecido, navegador autónomo, ferramentas arbitrárias de ficheiros, scheduler/webhook delivery persistente e integrações pesadas ficam pendentes. Os subconjuntos parcialmente implementados não são apresentados como capabilities completas.
 
 **XZARVON — MAIS CAPACIDADES. MENOS DESPERDÍCIO DE TOKENS. MAIS POTÊNCIA PARA IA.**
