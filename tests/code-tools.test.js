@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 const pythonAvailable = spawnSync("python3", ["--version"], { stdio: "ignore" }).status === 0;
 const pythonSkip = pythonAvailable ? false : "Python 3 is required for this test";
@@ -89,7 +89,7 @@ test("code tools report invalid syntax and enforce source limits", async () => {
 
 test("code tools are discoverable and executable through MCP", async () => {
   const list = await handleMcpMessage({ jsonrpc: "2.0", id: 101, method: "tools/list" });
-  assert.equal(list.result.tools.length, 66);
+  assert.equal(list.result.tools.length, 93);
   assert.ok(list.result.tools.some((tool) => tool.name === "code.python_ast"));
   assert.ok(list.result.tools.some((tool) => tool.name === "code.javascript_ast"));
   assert.ok(list.result.tools.some((tool) => tool.name === "code.typescript_ast"));
@@ -100,7 +100,7 @@ test("code tools are discoverable and executable through MCP", async () => {
     method: "tools/call",
     params: { name: "list_agent_tools", arguments: { category: "code" } },
   });
-  assert.equal(discovery.result.structuredContent.tools.length, 6);
+  assert.equal(discovery.result.structuredContent.tools.length, 7);
 
   const response = await handleMcpMessage({
     jsonrpc: "2.0",
@@ -114,7 +114,7 @@ test("code tools are discoverable and executable through MCP", async () => {
 });
 
 test("code tools execute through the HTTP generic tool endpoint", async (context) => {
-  const app = createVoiceForgeServer();
+  const app = createXZARVONServer();
   await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => {
     app.close(resolve);

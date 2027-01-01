@@ -94,16 +94,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .brand-mark {
-  display: grid;
+  display: block;
   width: 38px;
   height: 38px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: -0.08em;
+  flex-shrink: 0;
 }
 .brand-name {
   display: flex;
@@ -113,7 +107,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   font-weight: 800;
   letter-spacing: -0.04em;
 }
-.brand-name > span { color: var(--accent-2); }
 .brand-name small {
   margin-left: 7px;
   color: var(--muted);

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 test("HTTP API serves health, optimization, and audio", async (context) => {
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => server.close());
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -12,6 +12,15 @@ test("HTTP API serves health, optimization, and audio", async (context) => {
   assert.equal(healthResponse.status, 200);
   const health = await healthResponse.json();
   assert.equal(health.status, "ok");
+  assert.equal(health.name, "XZARVON");
+
+  const iconResponse = await fetch(`${baseUrl}/assets/xzarvon-icon.png`);
+  assert.equal(iconResponse.status, 200);
+  assert.equal(iconResponse.headers.get("content-type"), "image/png");
+  const icon = Buffer.from(await iconResponse.arrayBuffer());
+  assert.equal(icon.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(icon.readUInt32BE(16), 1024);
+  assert.equal(icon.readUInt32BE(20), 1024);
 
   const optimizeResponse = await fetch(`${baseUrl}/api/optimize`, {
     method: "POST",

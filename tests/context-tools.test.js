@@ -4,7 +4,7 @@ import { executeAgentTool } from "../server/agent-tools.js";
 import { executeContextTool } from "../server/context-tools.js";
 import { estimateTokens } from "../server/token-budget.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 async function call(name, args) {
   return (await executeAgentTool(name, args)).payload;
@@ -133,7 +133,7 @@ test("deduplication, summarization, and context management retain explicit limit
 
 test("context tools are available through MCP and HTTP", async (context) => {
   const list = await handleMcpMessage({ jsonrpc: "2.0", id: 201, method: "tools/list" });
-  assert.equal(list.result.tools.length, 66);
+  assert.equal(list.result.tools.length, 93);
   assert.ok(list.result.tools.some((tool) => tool.name === "context.smart_context"));
 
   const discovery = await handleMcpMessage({
@@ -153,7 +153,7 @@ test("context tools are available through MCP and HTTP", async (context) => {
   assert.equal(mcpResult.error, undefined);
   assert.deepEqual(mcpResult.result.structuredContent.value, { b: 1 });
 
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => {
     server.close(resolve);

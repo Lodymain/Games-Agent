@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { listProviders } from "../server/providers.js";
 import { listVozzVoices, synthesizeVozzWav } from "../server/vozz-provider.js";
 import { wavToMp3 } from "../server/audio.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 
 let vozzAvailable = true;
 try {
@@ -18,7 +18,7 @@ test("provider catalog distinguishes the default and optional permissive provide
   assert.equal(providers.find((provider) => provider.id === "vozz-pt").license, "Apache-2.0");
   assert.equal(listVozzVoices().length, 3);
 
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   context.after(() => server.close());
   const baseUrl = `http://127.0.0.1:${server.address().port}`;

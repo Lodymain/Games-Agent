@@ -25,7 +25,7 @@ const STATIC_FILES = new Map([
   ["/styles.css", { file: "styles.css", type: "text/css; charset=utf-8" }],
   ["/script.js", { file: "script.js", type: "text/javascript; charset=utf-8" }],
   ["/creative.js", { file: "creative.js", type: "text/javascript; charset=utf-8" }],
-  ["/favicon.svg", { file: "favicon.svg", type: "image/svg+xml" }],
+  ["/assets/xzarvon-icon.png", { file: "assets/xzarvon-icon.png", type: "image/png" }],
   ["/README.md", { file: "README.md", type: "text/markdown; charset=utf-8" }],
   ["/LICENSE", { file: "LICENSE", type: "text/plain; charset=utf-8" }],
   ["/PROMPTS.md", { file: "PROMPTS.md", type: "text/markdown; charset=utf-8" }],
@@ -219,7 +219,7 @@ async function synthesize(request, response, url) {
       "Content-Type": mimeType,
       "Content-Length": audio.length,
       "Content-Disposition": `inline; filename="${filename}"`,
-      "X-VoiceForge-Cache": String(cached),
+      "X-XZARVON-Cache": String(cached),
     });
     response.end(audio);
     return;
@@ -337,7 +337,7 @@ async function handleRequest(request, response) {
     if (request.method === "GET" && url.pathname === "/api/health") {
       sendJson(response, 200, {
         status: "ok",
-        name: "VoiceForge",
+        name: "XZARVON",
         engines: listProviders().map((provider) => provider.id),
         formats: ["wav", "mp3"],
       });
@@ -481,7 +481,7 @@ async function handleRequest(request, response) {
   }
 }
 
-export function createVoiceForgeServer() {
+export function createXZARVONServer() {
   return http.createServer(handleRequest);
 }
 
@@ -489,7 +489,7 @@ const isMainModule =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMainModule) {
-  createVoiceForgeServer().listen(PORT, HOST, () => {
-    console.log(`VoiceForge is running on http://${HOST}:${PORT}`);
+  createXZARVONServer().listen(PORT, HOST, () => {
+    console.log(`XZARVON is running on http://${HOST}:${PORT}`);
   });
 }

@@ -1,6 +1,8 @@
 # XZARVON
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, includes deterministic context/token optimization tools, and adds persistent SQLite-backed memory and knowledge tools. Video generation is not part of this project.
+<img src="assets/xzarvon-icon.png" alt="XZARVON official icon" width="128" height="128" />
+
+XZARVON is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, includes deterministic context/token optimization tools, and adds persistent SQLite-backed memory and knowledge tools. Video generation is not part of this project.
 
 The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration, web and context planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English. See [ROADMAP.md](ROADMAP.md) for the complete requested capability list and its implementation status.
 
@@ -75,18 +77,66 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - The default database is `output/xzarvon/memory.sqlite`; set `XZARVON_MEMORY_DB` in the trusted server environment to choose another location. Tool arguments cannot provide paths or connection strings;
 - These tools do not provide encryption, authenticated multi-tenant access control, generative extraction, automatic retention policies, or real PostgreSQL-backed memory storage. See [ROADMAP.md](ROADMAP.md) for the remaining limits.
 
-### Local P1/P2 data, developer, artifact, and HUB tools
+### Local P1/P2 data, developer, artifact, HUB, and workspace tools
 
-- `data.forge` and `data.detect` provide bounded conversion/detection for supplied JSON, JSONL/NDJSON, CSV/TSV, XML, a YAML subset, and text; arbitrary file reading and full YAML are not included;
+- `data.forge` and `data.detect` provide bounded conversion/detection for supplied JSON, JSONL/NDJSON, CSV/TSV, XML, a YAML subset, and text; full YAML and PDF/DOCX/XLSX are not included. DataForge itself does not read files; the optional workspace adapter below is confined to a trusted directory;
 - `response.validate` and `schema.infer` provide a bounded JSON Schema subset and deterministic structure inference, not generative or complete JSON Schema validation;
 - `code.metrics` and `code.dependencies` add lexical metrics and static import/require/use mapping without executing source or reading project files;
 - `artifact.save`, `artifact.list`, `artifact.get`, `artifact.delete`, and `artifact.clean` provide local IDs, versions, metadata, registered downloads, and confirmed cleanup through `XZARVON_ARTIFACT_DIR` or `output/`;
-- `hub.discover`, `hub.route`, `hub.workflow`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning, recursive workflows, or automatic artifact saving;
+- `hub.discover`, `hub.route`, `hub.workflow`, `hub.run`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, bounded plan execution, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning or recursive workflows;
+- `hub.run` is a dry-run by default and requires `confirm:true` before calling any planned tool. It accepts at most 20 explicit steps, reports `called` and `avoided` tools with reasons, supports data references and the same bounded `hub.verify` checks, and enforces input, output, step, and token limits. A confirmed run requests a compact JSON report through ArtifactManager by default; use `saveArtifact:false` to disable that request, or `saveOutputs:true`/step `save:true` to request successful outputs too. `saveArtifacts:true` enables both;
+- For confirmed execution, every side-effecting step requires independent `authorized:true`, `allowSideEffects:true`, and an explicit caller-supplied `allowTools` entry containing that tool; the allowlist is never inferred from `steps`. ArtifactManager report/output writes also require `authorized:true` and `allowSideEffects:true` (otherwise they are reported as blocked). `confirm:true` and the authorization/allowlist flags are caller assertions, not proof of human approval; the caller must obtain and record human approval through its own review process;
 - `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, generative capabilities, heavyweight integrations, and new dependencies remain pending. See [ROADMAP.md](ROADMAP.md) for exact statuses and limitations.
+
+### Confined workspace files and read-only Git
+
+- Set `XZARVON_WORKSPACE_DIR` in the trusted server environment to a directory you own. Without it, the six workspace tools return an explicit `enabled:false`/`disabled:true` payload rather than reading arbitrary paths. Artifacts are stored separately through `XZARVON_ARTIFACT_DIR` or `output/`;
+- The `files` category contains `file.search`, `file.reader`, `file.preview`, `file.watcher`, `file.convert`, and `local.index`. Reads are limited to bounded regular files and safe in-workspace symlinks; traversal, sensitive hidden/key paths, escaping symlinks, and output/size limits are enforced. `file.watcher` is a one-shot snapshot/diff, not a daemon. `file.convert` uses `dryRun:true` to prevent writing and otherwise saves through ArtifactManager;
+- `git.pilot` also accepts `action:"log"` or `action:"diff"` in workspace mode. It supports only a conventional in-workspace `.git` directory, literal confined paths, and read-only Git log/diff. Sensitive hidden/key paths are excluded from diffs (with a `sensitiveExcluded` count), and Git runs with an isolated minimal config so `.git/config` cannot execute clean/smudge filters, external diff drivers, or textconv commands. Deleted and missing paths are bounded; parent-repository discovery, other Git commands, pathspec magic, and external Git directories are not supported.
+
+### Twenty local deterministic P2 tools
+
+The shared registry now includes 20 additional tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. Most use only caller-supplied arguments; `batch.processor` and `git.pilot` also accept the confined workspace inputs described above. They do not provide arbitrary reads outside that workspace, network requests, submitted-code execution, scheduler, or webhooks. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
+
+| Tool | Purpose and boundary |
+| --- | --- |
+| `regex.genius` | Build, test, and explain conservative regex patterns; unsafe/nested quantifiers are rejected. |
+| `diagram.forge` | Generate bounded Mermaid flowchart text from supplied nodes/edges; no renderer. |
+| `data.deduplicator` | Deduplicate supplied JSON records or lines with canonical keys and normalization; no large-file streaming. |
+| `error.doctor` | Classify supplied error messages heuristically; no code execution or stack trace. |
+| `query.optimizer` | Inspect SQL lexically and suggest review improvements; no database connection or execution. |
+| `color.lab` | Calculate supplied-color palettes and WCAG contrast; image color extraction remains pending. |
+| `config.manager` | Validate, merge, flatten, and diff supplied JSON configuration in memory; no config files/environment access. |
+| `cache.inspector` | Inspect supplied cache metadata, expiry, size, and hits; no cache or disk read. |
+| `decision.engine` | Rank supplied alternatives with deterministic criterion weights and risk summaries; review required. |
+| `api.inspector` | Inspect supplied OpenAPI/Swagger JSON endpoints and warnings; no HTTP requests. |
+| `task.decomposer` | Topologically decompose supplied task graphs without executing tasks or scheduling. |
+| `batch.processor` | Apply fixed trim/case/deduplicate/sort/filter/take/map operations to supplied JSON batches or bounded safe workspace files; no arbitrary functions. |
+| `backup.engine` | Create and verify SHA-256 manifests for supplied content; no physical backup file I/O. |
+| `universal.clipboard` | Search/deduplicate supplied clipboard entries statelessly; no OS clipboard or persistent history. |
+| `local.search` | Rank lexical matches in supplied documents; no filesystem index or network search. |
+| `fact.checker` | Compare supplied claims with labelled evidence heuristically; no web verification or semantic proof. |
+| `git.pilot` | Summarize supplied diff/log text, or run confined read-only workspace Git log/diff; no other Git commands. |
+| `code.architect` | Build a lexical module/dependency graph from supplied source; no project reads or source execution. |
+| `audio.splitter` | Segment supplied 16-bit PCM WAV base64 or numeric samples; optional audio output is bounded to 24 KiB. |
+| `waveform.generator` | Generate deterministic SVG/JSON waveforms from supplied samples or sine parameters; no audio file output. |
+
+Example compact CLI call:
+
+```bash
+node cli/tools.js call regex.genius '{"action":"test","pattern":"^\\d+$","text":"123"}'
+node cli/tools.js call waveform.generator '{"durationSeconds":0.01,"sampleRate":8000,"frequency":440}'
+# Dry-run: no tool is called; add "confirm":true only after reviewing the plan.
+# Side-effecting steps and ArtifactManager writes also require explicit authorization.
+# Authorization flags are caller assertions, not proof of human approval.
+node cli/tools.js call hub.run '{"objective":"detect data","steps":[{"tool":"data.detect","args":{"data":"a: 1"}}],"saveArtifact":false}'
+```
+
+The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `list_agent_tools` for compact name/category/description summaries without schemas; request full schemas through `tools/list` or `GET /api/tools` when needed.
 
 ### Agent workflows
 
-- Sixty-six MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, tool discovery, and compact agent prompts;
+- Ninety-three MCP tools (88 dispatcher tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, confined workspace files and Git, the 20 deterministic P2 tools above, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -95,14 +145,14 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. Workspace file tools additionally require a trusted `XZARVON_WORKSPACE_DIR`; workspace Git mode requires the `git` executable and a conventional repository at that root. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
 
 ```bash
 npm install
 npm start
 ```
 
-The server listens on `0.0.0.0:8000`. Open the VoiceForge preview in the workspace or visit the address shown in the terminal.
+The server listens on `0.0.0.0:8000`. Open the XZARVON preview in the workspace or visit the address shown in the terminal.
 
 Run the tests:
 
@@ -122,7 +172,7 @@ The browser studio contains four workspaces:
 Generate WAV audio from an argument:
 
 ```bash
-node cli/index.js "Hello from VoiceForge" --voice en-us --format wav
+node cli/index.js "Hello from XZARVON" --voice en-us --format wav
 ```
 
 Generate MP3 audio from a text file (the optional bitrate defaults to 128 kbps):
@@ -147,7 +197,7 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, language, web, code, context, database, and memory tools:
+List registered mesh, sprite, language, web, code, context, database, memory, data, developer, artifact, HUB, and workspace file tools:
 
 ```bash
 node cli/tools.js tools
@@ -356,10 +406,10 @@ The response contains a `sessionId`, compact text, links, form metadata, token m
 For an authorized server-rendered login, set the password in the **server process environment**, not in the HTTP request:
 
 ```bash
-export VOICEFORGE_WEB_PASSWORD_SITE='replace-with-a-runtime-secret'
+export XZARVON_WEB_PASSWORD_SITE='replace-with-a-runtime-secret'
 ```
 
-Then call `web.login` with `passwordEnv: "VOICEFORGE_WEB_PASSWORD_SITE"`, `username`, `authorized: true`, and the current `sessionId`. Hidden form fields are submitted internally; known passwords and submitted values are redacted from the response. Review any remote page content before sharing it. `followupUrl` can be used to verify a protected page; a successful HTTP response is not proof that authentication succeeded.
+Then call `web.login` with `passwordEnv: "XZARVON_WEB_PASSWORD_SITE"`, `username`, `authorized: true`, and the current `sessionId`. Hidden form fields are submitted internally; known passwords and submitted values are redacted from the response. Review any remote page content before sharing it. `followupUrl` can be used to verify a protected page; a successful HTTP response is not proof that authentication succeeded.
 
 Only use this with sites and accounts you are authorized to access. The tool does not bypass CAPTCHA, 2FA, or JavaScript-only authentication. Local/private addresses require an explicit `allowPrivateNetwork: true` and are intended for local tests.
 
@@ -418,9 +468,9 @@ Example client configuration:
 ```json
 {
   "mcpServers": {
-    "voiceforge": {
+    "xzarvon": {
       "command": "node",
-      "args": ["/absolute/path/to/voiceforge/mcp/server.js"]
+      "args": ["/absolute/path/to/XZARVON/mcp/server.js"]
     }
   }
 }
@@ -436,6 +486,7 @@ The server exposes:
 - `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, `code.rust_metrics`, `code.metrics`, and `code.dependencies` for static source analysis and lexical/dependency metrics;
 - `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
 - `data.forge`/`data.detect`, `response.validate`/`schema.infer`, `artifact.*`, and `hub.*`/`tool.*` for the local P1/P2 capabilities described above;
+- The 20 deterministic P2 tools listed above, including `regex.genius`, `diagram.forge`, `data.deduplicator`, `error.doctor`, `query.optimizer`, `color.lab`, `config.manager`, `cache.inspector`, `decision.engine`, `api.inspector`, `task.decomposer`, `batch.processor`, `backup.engine`, `universal.clipboard`, `local.search`, `fact.checker`, `git.pilot`, `code.architect`, `audio.splitter`, and `waveform.generator`;
 - Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
 - Seven `memory.*`/`knowledge.*` tools for persistent SQLite memory, heuristic search/update/cleaning, versioned snapshots, knowledge graphs, and local extraction;
 - `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, `memory`, `data`, `developer`, `artifacts`, and `hub`).
@@ -486,7 +537,7 @@ This provider is not installed by the main `npm install`, is Portuguese-only, an
 
 ## Licenses and compliance
 
-Original VoiceForge application code is distributed under the MIT license in `LICENSE`.
+Original XZARVON application code is distributed under the MIT license in `LICENSE`.
 
 Third-party dependencies retain their own licenses:
 
@@ -498,7 +549,7 @@ Third-party dependencies retain their own licenses:
 
 **The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
-VoiceForge does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
+XZARVON does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
 
 ## Project structure
 
@@ -512,7 +563,8 @@ recipes/      Compact explicit mesh and sprite inputs
 .claude/      Claude Code skills for narration, mesh, sprites, web research, code analysis, and context optimization
 ROADMAP.md    Current Portuguese capability list and implementation status
 ROADMAP-ANNEX.md  Preserved historical requirements and phase decisions
-public files  index.html, styles.css, script.js, creative.js, and favicon.svg
+assets/       Original XZARVON icon, preserved byte-for-byte
+public files  index.html, styles.css, script.js, and creative.js
 tests/        Node test runner tests
 licenses/     Third-party license texts
 ```
@@ -529,5 +581,5 @@ licenses/     Third-party license texts
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
 - `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, autonomous workflows, and the complete XZARVON HUB remain pending. Explicit local `hub.workflow` sequences are partial and require review/authorization as described in [ROADMAP.md](ROADMAP.md).
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, arbitrary file access outside the trusted workspace, autonomous planning, and the complete autonomous XZARVON HUB remain pending. Workspace files and confined read-only Git log/diff are implemented within the limits above; the 20 new P2 tools are otherwise bounded to supplied arguments. Physical backups, OS clipboard access, broader repository inspection, web fact-checking, image color extraction, and generative decisions remain pending. Explicit `hub.workflow` and confirmed `hub.run` plans require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

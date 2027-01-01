@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 import { forgeData, parseData, serializeData } from "../server/data-tools.js";
 import { inferSchema, validateSchema, verifyResult } from "../server/validation.js";
 
@@ -88,7 +88,7 @@ test("ArtifactManager versions, verifies deletion, cleans dry runs, and serves r
   const directory = await mkdtemp(path.join(ROOT, "output", "test-artifacts-"));
   const previous = process.env.XZARVON_ARTIFACT_DIR;
   process.env.XZARVON_ARTIFACT_DIR = directory;
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   context.after(async () => {
@@ -180,7 +180,7 @@ test("new local tools are discoverable through MCP and generic HTTP", async () =
   for (const name of ["data.forge", "response.validate", "artifact.save", "hub.workflow", "tool.make"]) {
     assert.ok(list.result.tools.some((tool) => tool.name === name), name);
   }
-  const server = createVoiceForgeServer();
+  const server = createXZARVONServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/api/tools/call`, {

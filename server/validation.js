@@ -33,14 +33,50 @@ function addError(errors, path, message) {
 
 // Avoid running user-supplied expressions with nested/unbounded quantifiers.
 // This is intentionally a conservative subset, not a full regex engine.
-function regexIsConservative(pattern) {
-  if (/\\[1-9]/.test(pattern) || /\(\?(?:=|!|<=|<!|>)/.test(pattern)) return false;
-  if (/\(\[?[^)]*[*+][^)]*\)[*+?]/.test(pattern)) return false;
-  if (/\([^)]*\|[^)]*\)(?:[*+?]|\{[0-9,]+\})/.test(pattern)) return false;
-  if (/\([^)]*[*+?][^)]*\)(?:[*+?]|\{[0-9,]+\})/.test(pattern)) return false;
+export function regexIsConservative(pattern) {
+  if (typeof pattern !== "string" || pattern.length > MAX_PATTERN_LENGTH) return false;
+  if (/\\[0-9]|\\k|\(\?(?!:)/.test(pattern)) return false;
   if (/[*+?]{2}|\*[+?]|\+[*?]|\?[*+?]/.test(pattern)) return false;
   if (/\{[0-9]+,\}/.test(pattern)) return false;
-  return true;
+
+  // Inspect group contents with a small scanner rather than a regular
+  // expression so escaped parentheses and character classes are not confused
+  // with group syntax. A quantified group must contain one simple atom sequence:
+  // no alternation, nested group, or quantifier of its own.
+  const stack = [];
+  const groups = [];
+  let inClass = false;
+  for (let index = 0; index < pattern.length; index += 1) {
+    const character = pattern[index];
+    if (character === "\\") { index += 1; continue; }
+    if (character === "[") { inClass = true; continue; }
+    if (character === "]" && inClass) { inClass = false; continue; }
+    if (inClass) continue;
+    if (character === "(") { stack.push(index); continue; }
+    if (character !== ")") continue;
+    const start = stack.pop();
+    if (start === undefined) return false;
+    const contentStart = pattern[start + 1] === "?" && pattern[start + 2] === ":" ? start + 3 : start + 1;
+    const content = pattern.slice(contentStart, index);
+    let quantifier = "";
+    const next = pattern[index + 1];
+    if (["*", "+", "?"].includes(next)) quantifier = next;
+    else if (next === "{") {
+      const match = pattern.slice(index + 1).match(/^\{[0-9]+(?:,[0-9]+)?\}/);
+      if (match) quantifier = match[0];
+    }
+    groups.push({ content, quantifier });
+  }
+  if (stack.length || inClass) return false;
+  for (const group of groups) {
+    if (!group.quantifier) continue;
+    if (/[()*+?|]/.test(group.content) || /\{[0-9]/.test(group.content)) return false;
+  }
+  // More than two unbounded quantifiers can create avoidable polynomial
+  // backtracking even when they are not nested. Bounded {m,n} quantifiers are
+  // still allowed, and the caller separately limits pattern/input sizes.
+  const unbounded = pattern.replace(/\\./g, "").replace(/\[[^\]]*\]/g, "").match(/[*+]/g) || [];
+  return unbounded.length <= 2;
 }
 
 function validate(patternValue, schema, path, errors, depth) {

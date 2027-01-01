@@ -1,7 +1,7 @@
 {
-  "name": "voiceforge",
+  "name": "xzarvon",
   "version": "1.0.0",
-  "description": "Agent-ready audio, explicit 3D mesh, and pixel sprite studio with token-aware workflows.",
+  "description": "XZARVON agent-ready audio, explicit 3D mesh, and pixel sprite studio with token-aware workflows.",
   "type": "module",
   "main": "server/index.js",
   "license": "MIT",

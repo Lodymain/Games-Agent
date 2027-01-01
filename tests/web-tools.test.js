@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { executeAgentTool } from "../server/agent-tools.js";
-import { createVoiceForgeServer } from "../server/index.js";
+import { createXZARVONServer } from "../server/index.js";
 import { handleMcpMessage } from "../mcp/server.js";
 
 async function readBody(request) {
@@ -134,14 +134,14 @@ test("web tools compact HTML, preserve useful metadata, and follow links", async
 
 test("web login uses runtime environment credentials, keeps cookies, and never returns the password", async (context) => {
   const { baseUrl, state } = await createSite(context);
-  process.env.VOICEFORGE_WEB_PASSWORD_TEST = "super-secret-value";
-  context.after(() => delete process.env.VOICEFORGE_WEB_PASSWORD_TEST);
+  process.env.XZARVON_WEB_PASSWORD_TEST = "super-secret-value";
+  context.after(() => delete process.env.XZARVON_WEB_PASSWORD_TEST);
 
   const loginPage = await call("web.navigate", { url: `${baseUrl}/login`, allowPrivateNetwork: true });
   const result = await call("web.login", {
     sessionId: loginPage.sessionId,
     username: "alice",
-    passwordEnv: "VOICEFORGE_WEB_PASSWORD_TEST",
+    passwordEnv: "XZARVON_WEB_PASSWORD_TEST",
     authorized: true,
     followupUrl: `${baseUrl}/dashboard`,
   });
@@ -189,7 +189,7 @@ test("one-shot extraction redacts sensitive query values and unsafe requests are
       authorized: true,
       allowPrivateNetwork: true,
     }),
-    /dedicated VOICEFORGE_WEB_PASSWORD/,
+    /dedicated XZARVON_WEB_PASSWORD/,
   );
 });
 
@@ -205,13 +205,13 @@ test("compact extraction reports truncation and failed login needs review", asyn
   assert.ok(longPage.quality.warnings.some((warning) => /truncated/i.test(warning)));
   assert.ok(longPage.text.endsWith("…"));
 
-  process.env.VOICEFORGE_WEB_PASSWORD_TEST = "wrong-secret";
-  context.after(() => delete process.env.VOICEFORGE_WEB_PASSWORD_TEST);
+  process.env.XZARVON_WEB_PASSWORD_TEST = "wrong-secret";
+  context.after(() => delete process.env.XZARVON_WEB_PASSWORD_TEST);
   const loginPage = await call("web.navigate", { url: `${baseUrl}/login`, allowPrivateNetwork: true });
   const failed = await call("web.login", {
     sessionId: loginPage.sessionId,
     username: "alice",
-    passwordEnv: "VOICEFORGE_WEB_PASSWORD_TEST",
+    passwordEnv: "XZARVON_WEB_PASSWORD_TEST",
     authorized: true,
   });
   assert.equal(failed.status, 401);
@@ -223,7 +223,7 @@ test("compact extraction reports truncation and failed login needs review", asyn
 
 test("web tools execute through both HTTP and MCP transports", async (context) => {
   const { baseUrl } = await createSite(context);
-  const app = createVoiceForgeServer();
+  const app = createXZARVONServer();
   await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
   context.after(() => new Promise((resolve) => {
     app.close(resolve);

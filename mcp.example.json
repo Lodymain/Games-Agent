@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "voiceforge": {
+    "xzarvon": {
       "command": "node",
-      "args": ["/absolute/path/to/voiceforge/mcp/server.js"]
+      "args": ["/absolute/path/to/XZARVON/mcp/server.js"]
     }
   }
 }

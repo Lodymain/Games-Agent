@@ -8,7 +8,7 @@ test("MCP server lists tools", async () => {
     id: 1,
     method: "tools/list",
   });
-  assert.equal(response.result.tools.length, 66);
+  assert.equal(response.result.tools.length, 93);
   const speechTool = response.result.tools.find((tool) => tool.name === "synthesize_speech");
   assert.ok(speechTool);
   assert.ok(speechTool.inputSchema.properties.bitrate.enum.includes(128));
@@ -27,6 +27,20 @@ test("MCP server lists tools", async () => {
   assert.ok(response.result.tools.some((tool) => tool.name === "code.rust_metrics"));
   assert.ok(response.result.tools.some((tool) => tool.name === "memory.vault"));
   assert.ok(response.result.tools.some((tool) => tool.name === "knowledge.graph"));
+});
+
+test("MCP server identifies as XZARVON", async () => {
+  const response = await handleMcpMessage({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "branding-test", version: "1.0.0" },
+    },
+  });
+  assert.equal(response.result.serverInfo.name, "XZARVON");
 });
 
 test("MCP creative tools execute mesh and sprite requests", async () => {

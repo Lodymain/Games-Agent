@@ -11,7 +11,7 @@ import { analyzeScript } from "../server/script-quality.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function printHelp() {
-  console.log(`VoiceForge CLI
+  console.log(`XZARVON CLI
 
 Usage:
   node cli/index.js "Text to speak" [options]
@@ -162,6 +162,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`VoiceForge CLI error: ${error.message}`);
+  console.error(`XZARVON CLI error: ${error.message}`);
   process.exitCode = 1;
 });
