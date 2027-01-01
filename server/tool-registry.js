@@ -9,6 +9,7 @@ import { DEVELOPER_TOOL_REGISTRY } from "./developer-tools.js";
 import { ARTIFACT_TOOL_REGISTRY } from "./artifact-manager.js";
 import { HUB_TOOL_REGISTRY } from "./hub-tools.js";
 import { P2_TOOL_REGISTRY } from "./p2-tools.js";
+import { WORKSPACE_TOOL_REGISTRY } from "./workspace.js";
 
 const meshSchema = {
   type: "object",
@@ -185,6 +186,7 @@ export const TOOL_REGISTRY = [
   ...ARTIFACT_TOOL_REGISTRY,
   ...HUB_TOOL_REGISTRY,
   ...P2_TOOL_REGISTRY,
+  ...WORKSPACE_TOOL_REGISTRY,
 ];
 
 export function listToolRegistry(category) {

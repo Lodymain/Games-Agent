@@ -35,6 +35,7 @@ import { executeArtifactTool } from "./artifact-manager.js";
 import { executeHubTool } from "./hub-tools.js";
 import { listToolRegistry } from "./tool-registry.js";
 import { executeP2Tool, P2_TOOL_REGISTRY } from "./p2-tools.js";
+import { executeWorkspaceTool, WORKSPACE_TOOL_REGISTRY } from "./workspace.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_DIR = path.join(ROOT, "output");
@@ -170,6 +171,9 @@ function meshPayload(mesh, extra = {}) {
  */
 export async function executeAgentTool(name, arguments_ = {}) {
   const args = requireObject(arguments_, "arguments");
+  if (typeof name === "string" && WORKSPACE_TOOL_REGISTRY.some((tool) => tool.name === name)) {
+    return { payload: await executeWorkspaceTool(name, args), binary: null, mimeType: null };
+  }
   if (typeof name === "string" && P2_TOOL_REGISTRY.some((tool) => tool.name === name)) {
     return { payload: await executeP2Tool(name, args), binary: null, mimeType: null };
   }

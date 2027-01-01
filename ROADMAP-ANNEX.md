@@ -2,6 +2,8 @@
 
 Este anexo preserva o roadmap anterior sem o tratar como estado atual. O documento canónico e atualizado é [ROADMAP.md](ROADMAP.md). As secções abaixo preservam requisitos, limites e decisões das fases anteriores; quando um estado mudou, prevalece o estado atual do roadmap canónico.
 
+> **Nota de estado atual (PR A):** as secções abaixo preservam requisitos e decisões históricas. O estado corrente está em [ROADMAP.md](ROADMAP.md): foram adicionadas seis tools `files` confinadas, modo workspace somente leitura para `git.pilot` (log/diff) e `hub.run` determinístico com dry-run por omissão, `confirm:true`, relatório `called`/`avoided`, verificação `hub.verify` e gravação opcional via ArtifactManager. O registro atual tem 88 tools no dispatcher e 93 no MCP. O planeamento autónomo e o HUB completo continuam pendentes.
+
 ---
 
 # XZARVON master roadmap and implementation status

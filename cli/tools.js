@@ -2,14 +2,15 @@ import path from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { P2_TOOL_REGISTRY } from "../server/p2-tools.js";
+import { WORKSPACE_TOOL_REGISTRY } from "../server/workspace.js";
 import { buildToolPrompt, listToolRegistry } from "../server/tool-registry.js";
 
 function printHelp() {
   console.log(`VoiceForge creative tools CLI
 
 Usage:
-  node cli/tools.js tools [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub]
-  node cli/tools.js prompt [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub]
+  node cli/tools.js tools [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub|files]
+  node cli/tools.js prompt [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub|files]
   node cli/tools.js call <tool-name> [json] [--input file.json]
   node cli/tools.js call <tool-name> [json] --output file.obj|file.glb|file.png
 
@@ -26,6 +27,8 @@ Examples:
   node cli/tools.js call data.forge '{"data":"a: 1\\n","from":"yaml","to":"json"}'
   node cli/tools.js call artifact.save '{"id":"demo","content":"hello","mimeType":"text/plain"}'
   node cli/tools.js call hub.discover '{"query":"DataForge"}'
+  node cli/tools.js call hub.run '{"objective":"detect data","steps":[{"tool":"data.detect","args":{"data":"a: 1"}}]}'
+  node cli/tools.js tools --category files
   node cli/tools.js tools --category sprites
 
 The call command reads JSON from an argument, --input, or stdin. Binary output
@@ -106,11 +109,14 @@ async function main() {
   // New P2 tools always use machine-readable JSON by default. Preserve the
   // legacy CLI's plain-text and pretty-print behavior for existing tools.
   const isP2Tool = P2_TOOL_REGISTRY.some((tool) => tool.name === toolName);
-  if (!options.json && !isP2Tool && result.payload.text !== undefined) {
+  const isCompactTool = isP2Tool
+    || WORKSPACE_TOOL_REGISTRY.some((tool) => tool.name === toolName)
+    || toolName === "hub.run";
+  if (!options.json && !isCompactTool && result.payload.text !== undefined) {
     console.log(result.payload.text);
     return;
   }
-  console.log(JSON.stringify(result.payload, isP2Tool && !options.json ? "" : null, 2));
+  console.log(JSON.stringify(result.payload, null, !options.json && isCompactTool ? 0 : 2));
 }
 
 main().catch((error) => {

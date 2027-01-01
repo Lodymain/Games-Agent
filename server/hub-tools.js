@@ -1,13 +1,14 @@
 import { performance } from "node:perf_hooks";
 import { estimateTokens } from "./token-budget.js";
 import { validateSchema, verifyResult } from "./validation.js";
+import { assertSafeKeys, canonicalize, sha256, stableJson } from "./p2-utils.js";
 
 const MAX_STEPS = 20;
 const MAX_CANDIDATES = 100;
 // The new config/api tools only inspect caller-supplied JSON. Keep external
 // and persistent prefixes here; read-only inspection must not need side-effect authorization.
 const SIDE_EFFECT_PREFIXES = ["web.", "db.", "memory.", "knowledge.", "file.", "artifact."];
-const BLOCKED_WORKFLOW_TOOLS = new Set(["hub.workflow", "tool.benchmark"]);
+const BLOCKED_WORKFLOW_TOOLS = new Set(["hub.workflow", "hub.run", "tool.benchmark"]);
 
 function hubError(message, code = "HUB_INVALID_REQUEST", statusCode = 400) {
   const error = new Error(message);
@@ -44,12 +45,16 @@ async function execute(context, name, args) {
   return result && Object.hasOwn(result, "payload") ? result.payload : result;
 }
 
+function toolHasSideEffects(name) {
+  return SIDE_EFFECT_PREFIXES.some((prefix) => name.startsWith(prefix))
+    || name.startsWith("sprite.")
+    || ["mesh.export_obj", "mesh.export_glb", "synthesize_speech"].includes(name);
+}
+
 function assertToolAllowed(name, args, tools) {
   if (!tools.some((tool) => tool.name === name)) throw hubError(`Unknown tool: ${name}.`, "HUB_UNKNOWN_TOOL", 404);
   if (BLOCKED_WORKFLOW_TOOLS.has(name)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
-  const sideEffect = SIDE_EFFECT_PREFIXES.some((prefix) => name.startsWith(prefix))
-    || name.startsWith("sprite.")
-    || ["mesh.export_obj", "mesh.export_glb", "synthesize_speech"].includes(name);
+  const sideEffect = toolHasSideEffects(name);
   const explicitlyAllowed = args.authorized === true
     && args.allowSideEffects === true
     && Array.isArray(args.allowTools)
@@ -141,10 +146,13 @@ function compactOutput(value) {
   return { truncated: true, preview: text.slice(0, 4000), originalCharacters: text.length };
 }
 
-function artifactReferences(value, found = new Set()) {
-  if (!value || typeof value !== "object") return found;
+function artifactReferences(value, found = new Set(), seen = new Set(), depth = 0) {
+  if (!value || typeof value !== "object" || depth > 20 || seen.has(value)) return found;
+  seen.add(value);
   if (typeof value.url === "string" && value.url.startsWith("/api/artifacts/")) found.add(value.url);
-  for (const item of Object.values(value)) artifactReferences(item, found);
+  // Tool results are normally JSON, but keep this traversal bounded even for
+  // a custom dispatcher result containing cycles or a very large object.
+  for (const item of Object.values(value).slice(0, 1000)) artifactReferences(item, found, seen, depth + 1);
   return found;
 }
 
@@ -211,6 +219,410 @@ async function workflow(args, context) {
     metrics: { estimatedTokens: estimateTokens(JSON.stringify(summaries)), maxTokens, outputsCompact: args.includeOutputs !== true },
     method: "sequential deterministic workflow; references are data lookups, never evaluated code",
   };
+}
+
+function runBoolean(value, label, fallback = false) {
+  if (value === undefined) return fallback;
+  if (typeof value !== "boolean") throw hubError(`${label} must be a boolean.`);
+  return value;
+}
+
+function runCompact(value, maximum = 1500) {
+  if (value === undefined) return undefined;
+  let text;
+  try { text = JSON.stringify(value, (key, item) => Buffer.isBuffer(item) ? { bytes: item.length } : item); } catch { return "[unserializable result]"; }
+  if (text === undefined) return String(value);
+  if (text.length <= maximum) {
+    try { return JSON.parse(text); } catch { return text; }
+  }
+  return { truncated: true, preview: text.slice(0, maximum), originalCharacters: text.length };
+}
+
+function runError(error) {
+  return { code: error?.code || "HUB_TOOL_FAILED", message: String(error?.message || error || "Unknown error").slice(0, 500) };
+}
+
+function hasRunReference(value) {
+  if (typeof value === "string") return value.includes("{{");
+  if (Array.isArray(value)) return value.some(hasRunReference);
+  if (value && typeof value === "object") return Object.values(value).some(hasRunReference);
+  return false;
+}
+
+function assertRunReferences(value, stepIndex, depth = 0) {
+  if (depth > 20) throw hubError("Argument reference nesting is too deep.");
+  if (typeof value === "string") {
+    for (const match of value.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
+      const reference = match[1].trim();
+      if (reference === "previous" && stepIndex === 0) throw hubError("The first step cannot reference previous.");
+      const referenceMatch = reference.match(/^steps\.(\d+)\.result(?:\.|$)/);
+      if (referenceMatch && Number(referenceMatch[1]) >= stepIndex) {
+        throw hubError(`Step ${stepIndex} cannot reference step ${referenceMatch[1]} before it has run.`);
+      }
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) assertRunReferences(item, stepIndex, depth + 1);
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const item of Object.values(value)) assertRunReferences(item, stepIndex, depth + 1);
+  }
+}
+
+function validateRunArguments(definition, args, index, skipReferences = false) {
+  if (!definition.inputSchema || (skipReferences && hasRunReference(args))) return;
+  const validation = validateSchema(args, definition.inputSchema);
+  if (!validation.valid) {
+    const detail = validation.errors.slice(0, 5).map((error) => `${error.path}: ${error.message}`).join("; ");
+    throw hubError(`Invalid arguments for ${definition.name} at step ${index}: ${detail}`, "HUB_INVALID_ARGUMENTS");
+  }
+}
+
+async function executeRunWithBinary(context, name, args) {
+  if (typeof context.executeTool !== "function") throw hubError("Tool dispatcher is unavailable.", "HUB_DISPATCH_UNAVAILABLE", 503);
+  const dispatched = await context.executeTool(name, args);
+  return {
+    result: dispatched && Object.hasOwn(dispatched, "payload") ? dispatched.payload : dispatched,
+    binary: dispatched?.binary || null,
+    mimeType: dispatched?.mimeType || null,
+  };
+}
+
+function verifyRunResult(result, specification) {
+  if (!specification) return undefined;
+  // Use the same ResultVerifier path as hub.verify, including its distinction
+  // between an omitted expected value and an explicitly supplied null.
+  const verificationArgs = { result };
+  if (Object.hasOwn(specification, "schema")) verificationArgs.schema = specification.schema;
+  if (Object.hasOwn(specification, "expected")) verificationArgs.expected = specification.expected;
+  return verify(verificationArgs);
+}
+
+function artifactSummary(saved) {
+  const version = saved.versions?.at(-1) || saved;
+  const url = saved.url || version.url;
+  return {
+    id: saved.id,
+    version: saved.version ?? version.version,
+    ...(saved.filename ? { filename: saved.filename } : {}),
+    ...(url ? { url } : {}),
+    ...(version.sha256 ? { sha256: version.sha256 } : {}),
+    ...(version.bytes !== undefined ? { bytes: version.bytes } : {}),
+  };
+}
+
+async function saveRunArtifact(context, args) {
+  const saved = await execute(context, "artifact.save", args);
+  return artifactSummary(saved);
+}
+
+function runArtifactExtension(result, mimeType, fallback) {
+  const explicit = String(result?.extension || result?.format || "").toLowerCase().replace(/^\./, "");
+  const fromMime = String(mimeType || "").split("/").at(-1) || "";
+  const candidate = explicit || fromMime;
+  const normalized = candidate === "text" ? "txt" : candidate === "yaml" ? "yaml" : candidate;
+  return /^[a-z0-9]{1,10}$/.test(normalized) ? normalized : fallback;
+}
+
+async function saveRunStepArtifact(context, step, index, result, binary, mimeType, runHash) {
+  let content;
+  if (binary) {
+    content = { dataBase64: binary.toString("base64"), extension: runArtifactExtension(result, mimeType, "bin"), mimeType: mimeType || "application/octet-stream" };
+  } else if (result && typeof result.text === "string") {
+    content = { content: result.text, extension: runArtifactExtension(result, result.mimeType, "txt"), mimeType: result.mimeType || "text/plain" };
+  } else if (result && typeof result.dataBase64 === "string") {
+    content = { dataBase64: result.dataBase64, extension: runArtifactExtension(result, result.mimeType, "bin"), mimeType: result.mimeType || "application/octet-stream" };
+  } else {
+    content = { content: JSON.stringify(runCompact(result, 4000) ?? null), extension: "json", mimeType: "application/json" };
+  }
+  const digest = sha256(content.content ?? content.dataBase64 ?? "");
+  return saveRunArtifact(context, {
+    ...content,
+    id: `hubstep_${runHash.slice(0, 16)}_${index}_${digest.slice(0, 16)}`,
+    name: `hub-${index + 1}-${step.tool}`,
+    metadata: { source: "hub.run", runHash, step: index },
+  });
+}
+
+function boundRunResponse(response) {
+  if (JSON.stringify(response).length <= 100000) return response;
+  response.objectiveTruncated = response.objective.length > 2000;
+  response.objective = response.objective.slice(0, 2000);
+  response.plan = response.plan.map((entry) => ({ ...entry, args: "[omitted to bound hub.run output]" }));
+  for (const step of response.steps) delete step.output;
+  response.results = response.results.map(() => "[omitted to bound hub.run output]");
+  if (JSON.stringify(response).length > 100000) throw hubError("hub.run result exceeds 100000 JSON characters.", "HUB_OUTPUT_TOO_LARGE", 413);
+  return response;
+}
+
+async function run(args, context) {
+  let input;
+  try { input = assertSafeKeys(canonicalize(args), "hub.run arguments"); } catch (error) { throw hubError(error.message, "HUB_INVALID_ARGUMENTS"); }
+  if (JSON.stringify(input).length > 1000000) throw hubError("hub.run arguments exceed 1000000 JSON characters.", "HUB_INPUT_TOO_LARGE", 413);
+  if (input.objective !== undefined && input.task !== undefined && input.objective !== input.task) throw hubError("Provide only one objective/task value.");
+  const objective = requiredText(input.objective === undefined ? input.task : input.objective, "objective", 20000);
+  if (!Array.isArray(input.steps) || !input.steps.length || input.steps.length > MAX_STEPS) throw hubError(`steps must contain 1–${MAX_STEPS} items.`);
+  const confirmed = runBoolean(input.confirm, "confirm");
+  for (const name of ["authorized", "allowSideEffects"]) {
+    if (input[name] !== undefined && typeof input[name] !== "boolean") throw hubError(`${name} must be a boolean.`);
+  }
+  const maxTokens = integer(input.maxTokens, 3000, 1, 100000, "maxTokens");
+  const includeOutputs = runBoolean(input.includeOutputs, "includeOutputs");
+  const stopOnError = runBoolean(input.stopOnError, "stopOnError", true);
+  if (input.saveArtifact !== undefined && input.saveArtifacts !== undefined && input.saveArtifact !== input.saveArtifacts) throw hubError("saveArtifact and saveArtifacts must agree when both are supplied.");
+  const saveReport = runBoolean(input.saveArtifact === undefined ? input.saveArtifacts : input.saveArtifact, "saveArtifact", true);
+  const saveOutputs = runBoolean(input.saveOutputs, "saveOutputs") || input.saveArtifacts === true;
+  const finalVerify = input.verify === undefined ? null : requireObject(input.verify, "verify");
+  const allowTools = input.allowTools === undefined ? null : input.allowTools;
+  if (allowTools !== null && (!Array.isArray(allowTools) || allowTools.length > 100 || allowTools.some((name) => typeof name !== "string" || !name.trim()))) throw hubError("allowTools must contain at most 100 tool names.");
+  const allowed = allowTools === null ? null : new Set(allowTools);
+  const tools = toolList(context);
+  const definitions = new Map(tools.map((tool) => [tool.name, tool]));
+  const steps = input.steps.map((step, index) => {
+    if (!step || typeof step !== "object" || Array.isArray(step)) throw hubError(`steps[${index}] must be an object.`);
+    const tool = requiredText(step.tool, `steps[${index}].tool`, 200);
+    const definition = definitions.get(tool);
+    if (!definition) throw hubError(`Unknown tool: ${tool}.`, "HUB_UNKNOWN_TOOL", 404);
+    if (BLOCKED_WORKFLOW_TOOLS.has(tool)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
+    if (allowed && !allowed.has(tool)) throw hubError(`Tool ${tool} is not in allowTools.`, "HUB_TOOL_NOT_ALLOWED", 403);
+    const stepArgs = step.args === undefined ? {} : requireObject(step.args, `steps[${index}].args`);
+    const specification = step.verify === undefined ? null : requireObject(step.verify, `steps[${index}].verify`);
+    assertRunReferences(stepArgs, index);
+    validateRunArguments(definition, stepArgs, index, true);
+    return {
+      tool,
+      args: stepArgs,
+      ...(specification ? { verify: specification } : {}),
+      save: runBoolean(step.save, `steps[${index}].save`),
+      includeOutput: runBoolean(step.includeOutput, `steps[${index}].includeOutput`),
+    };
+  });
+  const planHash = sha256(stableJson({ objective, steps }));
+  const plan = steps.map((step, index) => ({
+    index,
+    tool: step.tool,
+    args: runCompact(step.args, 1000),
+    ...(step.verify ? { verify: runCompact(step.verify, 1000) } : {}),
+    ...(step.save ? { save: true } : {}),
+  }));
+  const base = {
+    objective,
+    planHash,
+    plan,
+    dryRun: !confirmed,
+    confirmed,
+    confirmationRequired: !confirmed,
+    saveArtifact: saveReport,
+    saveOutputs,
+    maxTokens,
+    method: "bounded deterministic explicit-plan runner; dry-run by default; references are data lookups, never evaluated code; no autonomous planning or recursive workflows",
+  };
+  if (!confirmed) {
+    const avoidedReport = steps.map((step, index) => ({ index, tool: step.tool, reason: "confirmation-required" }));
+    const response = {
+      ...base,
+      executed: false,
+      steps: steps.map((step, index) => ({ index, tool: step.tool, status: "planned" })),
+      called: [], avoided: avoidedReport.map((entry) => entry.tool), avoidedReport,
+      calledCount: 0, avoidedCount: avoidedReport.length, completedSteps: 0,
+      results: [], failed: false, budgetExceeded: false, artifactRefs: [], artifacts: [], artifact: null,
+    };
+    response.metrics = { estimatedTokens: estimateTokens(JSON.stringify(response)), maxTokens, plannedSteps: steps.length };
+    return boundRunResponse(response);
+  }
+
+  // confirm:true authorizes exactly the explicit, non-recursive plan unless
+  // side-effect authorization is explicitly denied. allowTools further restricts it.
+  const authorization = {
+    ...input,
+    authorized: input.authorized === undefined ? confirmed : input.authorized,
+    allowSideEffects: input.allowSideEffects === undefined ? confirmed : input.allowSideEffects,
+    allowTools: allowTools || steps.map((step) => step.tool),
+  };
+  for (const step of steps) assertToolAllowed(step.tool, authorization, tools);
+
+  const history = Array(steps.length);
+  const summaries = [];
+  const called = [];
+  const calledIndexes = new Set();
+  const artifacts = [];
+  const references = new Set();
+  const seenCalls = new Map();
+  const processed = new Set();
+  let previous;
+  let failed = false;
+  let budgetExceeded = false;
+  let stopReason = null;
+
+  for (const [index, step] of steps.entries()) {
+    let resolvedArgs;
+    try {
+      resolvedArgs = resolveReferences(step.args, history, previous);
+      resolvedArgs = assertSafeKeys(canonicalize(resolvedArgs), `steps[${index}].args`);
+      validateRunArguments(definitions.get(step.tool), resolvedArgs, index);
+    } catch (error) {
+      processed.add(index);
+      failed = true;
+      summaries.push({ index, tool: step.tool, status: "avoided", reason: "invalid-resolved-arguments", error: runError(error) });
+      if (stopOnError) { stopReason = "stopped-after-failure"; break; }
+      continue;
+    }
+    let callKey;
+    try { callKey = `${step.tool}\n${stableJson(resolvedArgs)}`; } catch (error) {
+      processed.add(index);
+      failed = true;
+      summaries.push({ index, tool: step.tool, status: "avoided", reason: "invalid-resolved-arguments", error: runError(error) });
+      if (stopOnError) { stopReason = "stopped-after-failure"; break; }
+      continue;
+    }
+    if (seenCalls.has(callKey)) {
+      processed.add(index);
+      summaries.push({ index, tool: step.tool, status: "avoided", reason: "duplicate-call", duplicateOf: seenCalls.get(callKey) });
+      continue;
+    }
+    seenCalls.set(callKey, index);
+    processed.add(index);
+    let dispatched;
+    try { dispatched = await executeRunWithBinary(context, step.tool, resolvedArgs); } catch (error) {
+      called.push(step.tool);
+      calledIndexes.add(index);
+      history[index] = { index, tool: step.tool, result: undefined };
+      previous = undefined;
+      failed = true;
+      summaries.push({ index, tool: step.tool, status: "failed", error: runError(error) });
+      if (stopOnError) { stopReason = "stopped-after-failure"; break; }
+      continue;
+    }
+    const { result, binary, mimeType } = dispatched;
+    called.push(step.tool);
+    calledIndexes.add(index);
+    history[index] = { index, tool: step.tool, result };
+    previous = result;
+    for (const reference of artifactReferences(result)) references.add(reference);
+    const verification = verifyRunResult(result, step.verify);
+    const summary = {
+      index,
+      tool: step.tool,
+      status: verification && !verification.valid ? "failed" : "ok",
+      ...(verification ? { verification } : {}),
+    };
+    if (includeOutputs || step.includeOutput) summary.output = runCompact(result, 2000);
+    summaries.push(summary);
+    if (verification && !verification.valid) failed = true;
+
+    if (step.save || saveOutputs) {
+      if (verification && !verification.valid) summary.artifactAvoided = "verification-failed";
+      else {
+        try {
+          const saved = await saveRunStepArtifact(context, step, index, result, binary, mimeType, planHash);
+          artifacts.push(saved);
+          summary.artifact = saved;
+          if (saved.url) references.add(saved.url);
+        } catch (error) {
+          summary.status = "failed";
+          summary.artifactError = runError(error);
+          failed = true;
+        }
+      }
+    }
+
+    let budgetStopped = false;
+    if (estimateTokens(JSON.stringify(summaries)) > maxTokens) {
+      budgetExceeded = true;
+      budgetStopped = true;
+      const last = summaries.at(-1);
+      if (last.output !== undefined) last.output = { truncated: true, reason: "maxTokens" };
+      if (estimateTokens(JSON.stringify(summaries)) > maxTokens) {
+        delete last.output;
+        last.truncated = true;
+      }
+    }
+    if (failed && stopOnError) { stopReason = "stopped-after-failure"; break; }
+    if (budgetStopped) { stopReason = "token-budget"; break; }
+  }
+
+  for (let index = 0; index < steps.length; index += 1) {
+    if (processed.has(index)) continue;
+    summaries.push({ index, tool: steps[index].tool, status: "avoided", reason: stopReason || "not-reached" });
+  }
+  summaries.sort((left, right) => left.index - right.index);
+  const avoidedReport = summaries.filter((step) => step.status === "avoided").map((step) => ({
+    index: step.index, tool: step.tool, reason: step.reason, ...(step.duplicateOf !== undefined ? { duplicateOf: step.duplicateOf } : {}), ...(step.error ? { error: step.error } : {}),
+  }));
+  const results = [...calledIndexes].sort((left, right) => left - right).map((index) => {
+    const record = history.find((entry) => entry?.index === index);
+    const value = runCompact(record?.result, 1500);
+    return value === undefined ? null : value;
+  });
+  const finalRecord = [...history].filter(Boolean).at(-1);
+  const finalVerification = finalVerify ? verifyRunResult(finalRecord?.result, finalVerify) : undefined;
+  const response = {
+    ...base,
+    executed: calledIndexes.size > 0,
+    steps: summaries,
+    called,
+    avoided: avoidedReport.map((entry) => entry.tool),
+    avoidedReport,
+    calledCount: calledIndexes.size,
+    avoidedCount: avoidedReport.length,
+    completedSteps: summaries.filter((step) => step.status === "ok").length,
+    results,
+    failed,
+    budgetExceeded,
+    ...(finalVerification ? { verification: finalVerification } : {}),
+    artifactRefs: [...references],
+    artifacts,
+    artifact: null,
+  };
+
+  if (saveReport) {
+    const report = {
+      objective: objective.slice(0, 2000),
+      ...(objective.length > 2000 ? { objectiveTruncated: true } : {}),
+      planHash,
+      confirmed: true,
+      called,
+      avoided: response.avoided,
+      steps: summaries.map((step) => {
+        const record = history.find((entry) => entry?.index === step.index);
+        return {
+          index: step.index,
+          tool: step.tool,
+          status: step.status,
+          ...(step.reason ? { reason: step.reason } : {}),
+          ...(step.verification ? { verification: step.verification } : {}),
+          ...(step.error ? { error: step.error } : {}),
+          ...(record && record.result !== undefined ? { output: compactOutput(record.result) } : {}),
+        };
+      }),
+      failed,
+      budgetExceeded,
+      artifactRefs: [...references],
+    };
+    try {
+      const content = JSON.stringify(report);
+      const reportHash = sha256(JSON.parse(content));
+      const saved = await saveRunArtifact(context, {
+        id: `hub_${reportHash.slice(0, 32)}`,
+        name: `hub-run-${reportHash.slice(0, 12)}`,
+        content,
+        extension: "json",
+        mimeType: "application/json",
+        metadata: { source: "hub.run", runHash: planHash },
+      });
+      response.artifact = saved;
+      artifacts.push(saved);
+      if (saved.url) references.add(saved.url);
+    } catch (error) {
+      response.artifactError = runError(error);
+    }
+  }
+  response.artifactRefs = [...references];
+  response.metrics = { estimatedTokens: estimateTokens(JSON.stringify(response)), maxTokens, plannedSteps: steps.length, calledSteps: calledIndexes.size, avoidedSteps: avoidedReport.length };
+  response.metrics.estimatedTokens = estimateTokens(JSON.stringify(response));
+  return boundRunResponse(response);
 }
 
 function verify(args) {
@@ -297,6 +709,7 @@ export async function executeHubTool(name, args = {}, context = {}) {
   requireObject(args);
   if (name === "hub.discover") return discover(args, context);
   if (name === "hub.route") return route(args, context);
+  if (name === "hub.run") return run(args, context);
   if (name === "hub.workflow") return workflow(args, context);
   if (name === "hub.verify") return verify(args);
   if (name === "tool.make") return makeTool(args);
@@ -334,6 +747,46 @@ export const HUB_TOOL_REGISTRY = [
         allowTools: { type: "array", items: { type: "string" } },
       },
       required: ["objective", "steps"],
+    },
+  },
+  {
+    name: "hub.run",
+    category: "hub",
+    description: "HubRun: execute a bounded explicit plan after confirmation; dry-run reports called/avoided tools, verifies results, and saves compact reports/outputs through ArtifactManager.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        objective: { type: "string", maxLength: 20000 },
+        task: { type: "string", maxLength: 20000 },
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              tool: { type: "string" },
+              args: { type: "object" },
+              verify: { type: "object" },
+              includeOutput: { type: "boolean" },
+              save: { type: "boolean" },
+            },
+            required: ["tool"],
+          },
+        },
+        confirm: { type: "boolean", default: false },
+        maxTokens: { type: "integer", minimum: 1, maximum: 100000 },
+        includeOutputs: { type: "boolean" },
+        stopOnError: { type: "boolean" },
+        saveArtifact: { type: "boolean", default: true },
+        saveArtifacts: { type: "boolean" },
+        saveOutputs: { type: "boolean" },
+        verify: { type: "object" },
+        authorized: { type: "boolean" },
+        allowSideEffects: { type: "boolean" },
+        allowTools: { type: "array", maxItems: 100, items: { type: "string" } },
+      },
+      anyOf: [{ required: ["objective", "steps"] }, { required: ["task", "steps"] }],
     },
   },
   {

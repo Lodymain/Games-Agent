@@ -12,6 +12,14 @@ import {
   sha256,
   stableJson,
 } from "./p2-utils.js";
+import { runWorkspaceGit } from "./workspace-git.js";
+import {
+  WORKSPACE_LIMITS,
+  listWorkspaceFiles,
+  readWorkspaceData,
+  workspaceDisabled,
+  workspaceError,
+} from "./workspace.js";
 
 function object(value, label) {
   return assertSafeKeys(canonicalize(requireObject(value, label)), label);
@@ -74,8 +82,55 @@ function setPath(value, path, next) {
   current[parts.at(-1)] = canonicalize(next);
 }
 
-function batchProcessor(args) {
-  let items = requireArray(args.items, "items", { min: 0, max: 1000 }).map((item) => canonicalize(item));
+async function batchProcessor(args) {
+  const hasWorkspaceInput = args.files !== undefined || args.paths !== undefined || args.directory !== undefined;
+  if (args.files !== undefined && args.paths !== undefined) throw p2Error("Provide only one of files or paths.");
+  if (!hasWorkspaceInput && args.items === undefined) throw p2Error("items is required when no workspace files are supplied.");
+  const disabled = hasWorkspaceInput ? workspaceDisabled("batch.processor") : null;
+  if (disabled) return { ...disabled, items: [], inputCount: 0, outputCount: 0, fileCount: 0, filesRead: [], truncated: false };
+  let items = args.items === undefined ? [] : requireArray(args.items, "items", { min: 0, max: 1000 }).map((item) => canonicalize(item));
+  const filesRead = [];
+  let workspaceTruncated = false;
+  if (hasWorkspaceInput) {
+    const maxFiles = args.maxFiles === undefined ? WORKSPACE_LIMITS.maxBatchFiles : Number(args.maxFiles);
+    const invalidMaxFilesType = args.maxFiles !== undefined && (typeof args.maxFiles === "boolean" || args.maxFiles === null || typeof args.maxFiles === "object" || (typeof args.maxFiles === "string" && !args.maxFiles.trim()));
+    if (invalidMaxFilesType || !Number.isSafeInteger(maxFiles) || maxFiles < 1 || maxFiles > WORKSPACE_LIMITS.maxBatchFiles) throw workspaceError("maxFiles must be an integer from 1 to 50.");
+    const explicit = args.files === undefined ? (args.paths === undefined ? [] : args.paths) : args.files;
+    if (!Array.isArray(explicit) || explicit.length > maxFiles) throw workspaceError(`files/paths must contain at most ${maxFiles} workspace paths.`);
+    const paths = [];
+    for (const [index, entry] of explicit.entries()) {
+      const value = typeof entry === "string" ? entry : entry?.path;
+      if (typeof value !== "string") throw workspaceError(`files[${index}] must be a path string or an object with path.`);
+      paths.push(value);
+    }
+    if (args.directory !== undefined) {
+      if (typeof args.directory !== "string") throw workspaceError("directory must be a workspace path string.");
+      const remaining = maxFiles - paths.length;
+      if (remaining < 1) throw workspaceError("files/paths and directory exceed the fixed file limit.");
+      const listed = await listWorkspaceFiles({ directory: args.directory, maxFiles: remaining });
+      paths.push(...listed.files.map((file) => file.path));
+      workspaceTruncated ||= listed.truncated;
+    }
+    const uniquePaths = [...new Set(paths)];
+    if (uniquePaths.length > maxFiles) throw workspaceError(`Batch exceeds the fixed ${maxFiles}-file limit.`);
+    let totalBytes = 0;
+    for (const filePath of uniquePaths) {
+      const file = await readWorkspaceData(filePath);
+      totalBytes += file.bytes;
+      if (totalBytes > WORKSPACE_LIMITS.maxTotalBytes) throw workspaceError("Workspace batch exceeds the 16 MiB total byte limit.", "WORKSPACE_BATCH_TOO_LARGE", 413);
+      let additions;
+      if (Array.isArray(file.value)) additions = file.value;
+      else if (typeof file.value === "string" && ["text", "txt", "md"].includes(file.format)) {
+        const lines = file.value.split(/\r\n|\r|\n/);
+        if (lines.at(-1) === "") lines.pop();
+        additions = lines.filter((line) => line.length > 0);
+      } else additions = [file.value];
+      if (items.length + additions.length > 1000) throw workspaceError("Workspace batch exceeds the fixed 1000-item limit.", "WORKSPACE_BATCH_TOO_LARGE", 413);
+      items.push(...additions.map((item) => canonicalize(item)));
+      filesRead.push({ path: file.relativePath, format: file.format, bytes: file.bytes, items: additions.length });
+    }
+  }
+  const inputCount = items.length;
   const operations = args.operations === undefined ? [] : requireArray(args.operations, "operations", { min: 0, max: 20 });
   const warnings = [];
   for (const [index, operationValue] of operations.entries()) {
@@ -121,7 +176,17 @@ function batchProcessor(args) {
     }
   }
   const bounded = compactList(items, 100);
-  return { inputCount: args.items.length, outputCount: items.length, items: bounded.values, truncated: bounded.truncated, warnings: compactList(warnings, 20).values, method: "fixed in-memory batch operations only; no functions or code were supplied for execution" };
+  return {
+    inputCount,
+    outputCount: items.length,
+    items: bounded.values,
+    truncated: bounded.truncated || workspaceTruncated,
+    warnings: compactList(warnings, 20).values,
+    ...(hasWorkspaceInput ? { fileCount: filesRead.length, filesRead, workspace: true } : {}),
+    method: hasWorkspaceInput
+      ? "fixed in-memory batch operations over bounded safe workspace files; no functions, network, or code execution"
+      : "fixed in-memory batch operations only; no functions or code were supplied for execution",
+  };
 }
 
 function backupEntries(entries) {
@@ -249,7 +314,12 @@ function factChecker(args) {
   return { claimCount: assessed.length, evidenceCount: evidence.length, claims: assessed, method: "deterministic lexical and caller-labelled evidence comparison; no web check or semantic verification", reviewRequired: true };
 }
 
-function gitPilot(args) {
+async function gitPilot(args) {
+  const workspaceMode = args.action !== undefined || args.workspace === true || args.repository === true || args.paths !== undefined;
+  if (workspaceMode) {
+    if (args.diff !== undefined || args.log !== undefined) throw p2Error("Choose either supplied diff/log text or workspace Git mode, not both.");
+    return runWorkspaceGit({ ...args, action: args.action || "diff" });
+  }
   const diff = args.diff === undefined ? "" : requireText(args.diff, "diff", { max: 500000, allowEmpty: true });
   const log = args.log === undefined ? "" : requireText(args.log, "log", { max: 500000, allowEmpty: true });
   if (!diff && !log) throw p2Error("Provide diff or log text.");
@@ -315,11 +385,11 @@ export async function executeP2WorkflowTool(name, args = {}) {
 const objectSchema = { type: "object" };
 export const P2_WORKFLOW_TOOL_REGISTRY = [
   { name: "task.decomposer", category: "hub", description: "TaskDecomposer: topologically decompose supplied tasks without executing them.", inputSchema: { type: "object", properties: { tasks: { type: "array", maxItems: 100 } }, required: ["tasks"] } },
-  { name: "batch.processor", category: "data", description: "BatchProcessor: apply fixed deterministic operations to supplied JSON batches.", inputSchema: { type: "object", properties: { items: { type: "array", maxItems: 1000 }, operations: { type: "array", maxItems: 20 } }, required: ["items"] } },
+  { name: "batch.processor", category: "data", description: "BatchProcessor: apply fixed deterministic operations to supplied JSON batches or bounded safe workspace files.", inputSchema: { type: "object", properties: { items: { type: "array", maxItems: 1000 }, files: { type: "array", maxItems: 50 }, paths: { type: "array", maxItems: 50 }, directory: { type: "string", maxLength: 4096 }, maxFiles: { type: "integer", minimum: 1, maximum: 50 }, operations: { type: "array", maxItems: 20 } }, anyOf: [{ required: ["items"] }, { required: ["files"] }, { required: ["paths"] }, { required: ["directory"] }] } },
   { name: "backup.engine", category: "artifacts", description: "BackupEngine: create or verify SHA-256 manifests for supplied content without file I/O.", inputSchema: { type: "object", properties: { action: { type: "string", enum: ["create", "verify"] }, entries: { type: "array", maxItems: 500 }, manifest: objectSchema, expected: objectSchema }, anyOf: [{ required: ["entries"] }, { required: ["manifest"] }, { required: ["expected"] }] } },
   { name: "universal.clipboard", category: "data", description: "UniversalClipboard: search and deduplicate supplied clipboard entries without OS or persistent storage.", inputSchema: { type: "object", properties: { entries: { type: "array", maxItems: 1000 }, history: { type: "array" }, query: { type: "string" }, deduplicate: { type: "boolean" } }, anyOf: [{ required: ["entries"] }, { required: ["history"] }] } },
   { name: "local.search", category: "data", description: "LocalSearch: rank lexical matches in caller-supplied documents without filesystem or network access.", inputSchema: { type: "object", properties: { documents: { type: "array", maxItems: 500 }, query: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50 } }, required: ["documents", "query"] } },
   { name: "fact.checker", category: "developer", description: "FactChecker: compare supplied claims with labelled evidence heuristically, without web verification.", inputSchema: { type: "object", properties: { claims: { type: "array", maxItems: 100 }, evidence: { type: "array", maxItems: 200 } }, required: ["claims"] } },
-  { name: "git.pilot", category: "developer", description: "GitPilot: summarize supplied diff/log text without reading a repository or running git.", inputSchema: { type: "object", properties: { diff: { type: "string" }, log: { type: "string" } }, anyOf: [{ required: ["diff"] }, { required: ["log"] }] } },
+  { name: "git.pilot", category: "developer", description: "GitPilot: summarize supplied diff/log text, or run only read-only git log/diff inside the configured workspace repository.", inputSchema: { type: "object", properties: { diff: { type: "string" }, log: { type: "string" }, action: { type: "string", enum: ["log", "diff"] }, workspace: { type: "boolean" }, repository: { type: "boolean" }, paths: { type: "array", maxItems: 20 }, maxCount: { type: "integer", minimum: 1, maximum: 50 }, includeDiff: { type: "boolean" }, staged: { type: "boolean" } }, anyOf: [{ required: ["diff"] }, { required: ["log"] }, { required: ["action"] }, { required: ["workspace"] }, { required: ["repository"] }, { required: ["paths"] }] } },
   { name: "code.architect", category: "code", description: "CodeArchitect: build a lexical dependency graph from supplied source modules without execution.", inputSchema: { type: "object", properties: { modules: { type: "array", maxItems: 100 }, source: { type: "string" } }, anyOf: [{ required: ["modules"] }, { required: ["source"] }] } },
 ];

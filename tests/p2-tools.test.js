@@ -122,7 +122,7 @@ test("dispatcher enforces regex, input, and output bounds", async () => {
 
 test("all tools are discoverable and callable through MCP, HTTP, and CLI", async (context) => {
   const listed = await handleMcpMessage({ jsonrpc: "2.0", id: 800, method: "tools/list" });
-  assert.equal(listed.result.tools.length, 86);
+  assert.equal(listed.result.tools.length, 93);
   for (const tool of P2_TOOL_REGISTRY) {
     assert.ok(listed.result.tools.some((entry) => entry.name === tool.name && entry.inputSchema), tool.name);
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 801, method: "tools/call", params: { name: tool.name, arguments: cases[tool.name] } });
@@ -153,6 +153,6 @@ test("all tools are discoverable and callable through MCP, HTTP, and CLI", async
   const cliList = spawnSync(process.execPath, ["cli/tools.js", "tools", "--json"], { encoding: "utf8", timeout: 10000 });
   assert.equal(cliList.status, 0, cliList.stderr);
   const cliTools = JSON.parse(cliList.stdout);
-  assert.equal(cliTools.length, 81);
+  assert.equal(cliTools.length, 88);
   assert.ok(cliTools.some((tool) => tool.name === "waveform.generator"));
 });

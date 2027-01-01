@@ -75,18 +75,25 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - The default database is `output/xzarvon/memory.sqlite`; set `XZARVON_MEMORY_DB` in the trusted server environment to choose another location. Tool arguments cannot provide paths or connection strings;
 - These tools do not provide encryption, authenticated multi-tenant access control, generative extraction, automatic retention policies, or real PostgreSQL-backed memory storage. See [ROADMAP.md](ROADMAP.md) for the remaining limits.
 
-### Local P1/P2 data, developer, artifact, and HUB tools
+### Local P1/P2 data, developer, artifact, HUB, and workspace tools
 
-- `data.forge` and `data.detect` provide bounded conversion/detection for supplied JSON, JSONL/NDJSON, CSV/TSV, XML, a YAML subset, and text; arbitrary file reading and full YAML are not included;
+- `data.forge` and `data.detect` provide bounded conversion/detection for supplied JSON, JSONL/NDJSON, CSV/TSV, XML, a YAML subset, and text; full YAML and PDF/DOCX/XLSX are not included. DataForge itself does not read files; the optional workspace adapter below is confined to a trusted directory;
 - `response.validate` and `schema.infer` provide a bounded JSON Schema subset and deterministic structure inference, not generative or complete JSON Schema validation;
 - `code.metrics` and `code.dependencies` add lexical metrics and static import/require/use mapping without executing source or reading project files;
 - `artifact.save`, `artifact.list`, `artifact.get`, `artifact.delete`, and `artifact.clean` provide local IDs, versions, metadata, registered downloads, and confirmed cleanup through `XZARVON_ARTIFACT_DIR` or `output/`;
-- `hub.discover`, `hub.route`, `hub.workflow`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning, recursive workflows, or automatic artifact saving;
+- `hub.discover`, `hub.route`, `hub.workflow`, `hub.run`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, bounded plan execution, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning or recursive workflows;
+- `hub.run` is a dry-run by default and requires `confirm:true` before calling any planned tool. It accepts at most 20 explicit steps, reports `called` and `avoided` tools with reasons, supports data references and the same bounded `hub.verify` checks, and enforces input, output, step, and token limits. A confirmed run saves a compact JSON report through ArtifactManager by default; use `saveArtifact:false` to disable that report, or `saveOutputs:true`/step `save:true` to save successful outputs too. `saveArtifacts:true` enables both. Confirmation does not override an explicit `authorized:false` or `allowSideEffects:false` denial for a side-effect step;
 - `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, generative capabilities, heavyweight integrations, and new dependencies remain pending. See [ROADMAP.md](ROADMAP.md) for exact statuses and limitations.
+
+### Confined workspace files and read-only Git
+
+- Set `XZARVON_WORKSPACE_DIR` in the trusted server environment to a directory you own (the legacy alias `XZARZON_WORKSPACE_DIR` is also accepted). Without it, the six workspace tools return an explicit `enabled:false`/`disabled:true` payload rather than reading arbitrary paths. Artifacts are stored separately through `XZARVON_ARTIFACT_DIR` or `output/`;
+- The `files` category contains `file.search`, `file.reader`, `file.preview`, `file.watcher`, `file.convert`, and `local.index`. Reads are limited to bounded regular files and safe in-workspace symlinks; traversal, sensitive hidden/key paths, escaping symlinks, and output/size limits are enforced. `file.watcher` is a one-shot snapshot/diff, not a daemon. `file.convert` uses `dryRun:true` to prevent writing and otherwise saves through ArtifactManager;
+- `git.pilot` also accepts `action:"log"` or `action:"diff"` in workspace mode. It supports only a conventional in-workspace `.git` directory, literal confined paths, and read-only Git log/diff with external diff and text conversion disabled. Deleted and missing paths are bounded; parent-repository discovery, other Git commands, pathspec magic, and external Git directories are not supported.
 
 ### Twenty local deterministic P2 tools
 
-The shared registry now includes 20 additional tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. They use only caller-supplied arguments: no arbitrary file reads, network requests, submitted-code execution, scheduler, or webhooks. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
+The shared registry now includes 20 additional tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. Most use only caller-supplied arguments; `batch.processor` and `git.pilot` also accept the confined workspace inputs described above. They do not provide arbitrary reads outside that workspace, network requests, submitted-code execution, scheduler, or webhooks. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
 
 | Tool | Purpose and boundary |
 | --- | --- |
@@ -101,12 +108,12 @@ The shared registry now includes 20 additional tools. Every tool has an input sc
 | `decision.engine` | Rank supplied alternatives with deterministic criterion weights and risk summaries; review required. |
 | `api.inspector` | Inspect supplied OpenAPI/Swagger JSON endpoints and warnings; no HTTP requests. |
 | `task.decomposer` | Topologically decompose supplied task graphs without executing tasks or scheduling. |
-| `batch.processor` | Apply fixed trim/case/deduplicate/sort/filter/take/map operations to supplied JSON batches; no arbitrary functions. |
+| `batch.processor` | Apply fixed trim/case/deduplicate/sort/filter/take/map operations to supplied JSON batches or bounded safe workspace files; no arbitrary functions. |
 | `backup.engine` | Create and verify SHA-256 manifests for supplied content; no physical backup file I/O. |
 | `universal.clipboard` | Search/deduplicate supplied clipboard entries statelessly; no OS clipboard or persistent history. |
 | `local.search` | Rank lexical matches in supplied documents; no filesystem index or network search. |
 | `fact.checker` | Compare supplied claims with labelled evidence heuristically; no web verification or semantic proof. |
-| `git.pilot` | Summarize supplied diff/log text; no repository reads or git commands. |
+| `git.pilot` | Summarize supplied diff/log text, or run confined read-only workspace Git log/diff; no other Git commands. |
 | `code.architect` | Build a lexical module/dependency graph from supplied source; no project reads or source execution. |
 | `audio.splitter` | Segment supplied 16-bit PCM WAV base64 or numeric samples; optional audio output is bounded to 24 KiB. |
 | `waveform.generator` | Generate deterministic SVG/JSON waveforms from supplied samples or sine parameters; no audio file output. |
@@ -116,13 +123,15 @@ Example compact CLI call:
 ```bash
 node cli/tools.js call regex.genius '{"action":"test","pattern":"^\\d+$","text":"123"}'
 node cli/tools.js call waveform.generator '{"durationSeconds":0.01,"sampleRate":8000,"frequency":440}'
+# Dry-run: no tool is called; add "confirm":true only after reviewing the plan.
+node cli/tools.js call hub.run '{"objective":"detect data","steps":[{"tool":"data.detect","args":{"data":"a: 1"}}],"saveArtifact":false}'
 ```
 
 The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `list_agent_tools` for compact name/category/description summaries without schemas; request full schemas through `tools/list` or `GET /api/tools` when needed.
 
 ### Agent workflows
 
-- Eighty-six MCP tools (81 dispatcher tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, the 20 deterministic P2 tools above, tool discovery, and compact agent prompts;
+- Ninety-three MCP tools (88 dispatcher tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, confined workspace files and Git, the 20 deterministic P2 tools above, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -131,7 +140,7 @@ The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `li
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. Workspace file tools additionally require a trusted `XZARVON_WORKSPACE_DIR`; workspace Git mode requires the `git` executable and a conventional repository at that root. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
 
 ```bash
 npm install
@@ -183,7 +192,7 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, language, web, code, context, database, and memory tools:
+List registered mesh, sprite, language, web, code, context, database, memory, data, developer, artifact, HUB, and workspace file tools:
 
 ```bash
 node cli/tools.js tools
@@ -566,5 +575,5 @@ licenses/     Third-party license texts
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
 - `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, autonomous workflows, and the complete XZARVON HUB remain pending. The 20 new P2 tools are deliberately bounded to supplied arguments; physical backups, OS clipboard access, repository inspection, indexed file search, web fact-checking, image color extraction, and generative decisions remain pending. Explicit local `hub.workflow` sequences are partial and require review/authorization as described in [ROADMAP.md](ROADMAP.md).
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, arbitrary file access outside the trusted workspace, autonomous planning, and the complete autonomous XZARVON HUB remain pending. Workspace files and confined read-only Git log/diff are implemented within the limits above; the 20 new P2 tools are otherwise bounded to supplied arguments. Physical backups, OS clipboard access, broader repository inspection, web fact-checking, image color extraction, and generative decisions remain pending. Explicit `hub.workflow` and confirmed `hub.run` plans require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

@@ -9,7 +9,10 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 ## Limites desta fase
 
 - Apenas capacidades locais determinísticas foram adicionadas, sem modelo generativo e sem execução autónoma de código fornecido.
-- `DataForge` aceita JSON, JSONL/NDJSON, CSV/TSV, XML, um subconjunto de YAML e texto fornecido. Não lê ficheiros arbitrários nem processa PDF/DOCX/XLSX. XML bloqueia DOCTYPE/ENTITIES; YAML não suporta âncoras, tags ou escalares de bloco.
+- `DataForge` aceita JSON, JSONL/NDJSON, CSV/TSV, XML, um subconjunto de YAML e texto fornecido. Não processa PDF/DOCX/XLSX. XML bloqueia DOCTYPE/ENTITIES; YAML não suporta âncoras, tags ou escalares de bloco. A leitura opcional de ficheiros é feita apenas pelo adaptador de workspace confinado, com limites de tamanho e caminhos;
+- O workspace requer `XZARVON_WORKSPACE_DIR` (ou o alias `XZARZON_WORKSPACE_DIR`) num diretório confiado pelo operador. Sem essa configuração, as seis tools `files` devolvem um payload `disabled:true`. Travessias, caminhos sensíveis, symlinks que escapam e ficheiros fora dos limites são recusados; `file.watcher` é uma operação instantânea (one-shot), sem daemon;
+- `git.pilot` em modo workspace executa apenas `git log` e `git diff` somente leitura dentro de um `.git` convencional contido no workspace. Não pesquisa repositórios pais, não aceita pathspec magic nem gitdirs externos, e desativa diff externo/textconv; os caminhos eliminados ou inexistentes são tratados dentro dos limites;
+- `hub.run` é um executor determinístico de planos explícitos, não um planeador autónomo. É dry-run por omissão e exige `confirm:true` para chamar tools; limita-se a 20 passos, reporta `called`/`avoided`, usa `hub.verify` e guarda relatórios compactos/opcionais através do ArtifactManager. Recursão e chamadas duplicadas exatas são evitadas.
 - `ResponseValidator` usa um subconjunto limitado de JSON Schema e regex conservadores. Não é um validador completo nem uma verificação semântica por modelo.
 - `CodeMetrics` e `DependencyMapper` fazem análise estática lexical. Código fornecido nunca é executado. `tool.make` apenas gera modelos para revisão, sem escrever ou executar ficheiros.
 - `ArtifactManager` usa `output/` por omissão ou `XZARVON_ARTIFACT_DIR`. IDs, versões, metadados, descarregamentos e limpeza são locais; não há encriptação, autenticação multi-inquilino ou armazenamento remoto.
@@ -17,8 +20,8 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 - `db.postgres` exige `authorized:true` e `XZARVON_POSTGRES_URL` apenas em tempo de execução. Consultas são somente leitura por omissão; escritas exigem `allowWrite:true`. Não há integração PostgreSQL real validada; os testes usam `pg-mem`.
 - `code.rust_metrics` exige Rust/Cargo ou `XZARVON_RUST_BIN`. A cadeia de ferramentas não está disponível e a compilação Rust não está validada.
 - Tokens são estimativas por caracteres, não faturação. As heurísticas não fornecem modelos de embedding nem equivalência semântica garantida.
-- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem 86 ferramentas: 81 no dispatcher e cinco utilitários MCP (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
-- A fase atual adiciona 20 tools locais determinísticas. Eles recebem apenas argumentos JSON, têm schemas e limites de entrada/saída, e estão disponíveis por dispatcher, MCP, HTTP e CLI. Não lêem ficheiros arbitrários, não executam código fornecido, não fazem rede, agendamento ou webhooks.
+- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem 93 ferramentas: 88 no dispatcher e cinco utilitários MCP (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
+- A fase atual adiciona 20 tools locais determinísticas, seis tools de workspace confinado e o executor explícito `hub.run`. Recebem argumentos JSON com schemas e limites de entrada/saída e estão disponíveis por dispatcher, MCP, HTTP e CLI. As tools de workspace só leem dentro de `XZARVON_WORKSPACE_DIR`; não executam código fornecido, não fazem rede, agendamento ou webhooks.
 - Quando uma capability pedida já tinha implementação, não foi criado um alias duplicado. As implementações antigas continuam por compatibilidade; as capabilities parciais não completadas ficam identificadas abaixo e as 20 tools novas usam capacidades locais pendentes ou complementam `DataDeduplicator`.
 
 ## Nova fase P2 — 20 tools locais
@@ -36,12 +39,12 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 | `decision.engine` | DecisionEngine | Implementado: pesos e riscos determinísticos; a decisão requer revisão humana |
 | `api.inspector` | APIInspector | Implementado para OpenAPI/Swagger JSON fornecido; não faz pedidos HTTP |
 | `task.decomposer` | TaskDecomposer | Implementado para grafos de tarefas fornecidos; planeamento autónomo/agendador fica pendente |
-| `batch.processor` | BatchProcessor | Implementado para lotes JSON e operações fixas; ficheiros de lote/código arbitrário ficam pendentes |
+| `batch.processor` | BatchProcessor | Implementado para lotes JSON e ficheiros limitados do workspace; código arbitrário e ficheiros fora do workspace ficam pendentes |
 | `backup.engine` | BackupEngine | Implementado: manifests SHA-256 em memória; backups físicos ficam pendentes |
 | `universal.clipboard` | UniversalClipboard | Implementado para entradas fornecidas; clipboard do SO e histórico persistente ficam pendentes |
-| `local.search` | LocalSearch | Implementado para documentos fornecidos; índice local/pesquisa de ficheiros fica pendente |
+| `local.search` | LocalSearch | Implementado para documentos fornecidos e `local.index` para workspace limitado; índice persistente/fora do workspace fica pendente |
 | `fact.checker` | FactChecker | Implementado como comparação lexical de factos/evidências fornecidos; verificação web fica pendente |
-| `git.pilot` | GitPilot | Implementado para diff/log fornecidos; leitura de repositório e comandos git ficam pendentes |
+| `git.pilot` | GitPilot | Implementado para diff/log fornecidos e log/diff somente leitura confinado no workspace; outros comandos Git ficam pendentes |
 | `code.architect` | CodeArchitect | Implementado para fonte fornecido; leitura de projeto e execução de código ficam pendentes |
 | `audio.splitter` | AudioSplitter | Implementado para PCM WAV base64/amostras; áudio opcional limitado a 24 KiB |
 | `waveform.generator` | WaveformGenerator | Implementado: SVG/JSON de amostras ou senoide; não grava ficheiros de áudio |
@@ -90,50 +93,50 @@ Não há armazenamento PostgreSQL real para a memória nem políticas automátic
 | VisionExtract | Pendente | OCR e extração de imagens não estão disponíveis |
 | CodeRunner | Pendente | Código fornecido não é executado |
 | APIForge | Pendente | Geração/execução dinâmica de API não suportada |
-| UniversalPreview | Parcial | Pré-visualizações limitadas de dados fornecidos |
-| MultiFormatReader | Parcial | Formatos do DataForge; não lê ficheiros arbitrários |
-| UniversalConverter | Parcial | Conversões limitadas aos formatos do DataForge |
-| LocalSearch | Parcial | `local.search`; pesquisa lexical em documentos fornecidos, sem índice local ou ficheiros |
-| FileSearch | Pendente | Pesquisa em vários ficheiros não suportada |
+| UniversalPreview | Implementado (limitado) | `file.preview`; metadados e pré-visualização limitada de ficheiros seguros do workspace |
+| MultiFormatReader | Implementado (limitado) | `file.reader`; formatos DataForge dentro do workspace confinado, sem ficheiros arbitrários |
+| UniversalConverter | Implementado (limitado) | `file.convert`; conversões DataForge com dry-run e ArtifactManager |
+| LocalSearch | Implementado (limitado) | `local.search` para documentos fornecidos e `local.index` para workspace em memória |
+| FileSearch | Implementado (limitado) | `file.search`; pesquisa literal limitada em ficheiros seguros do workspace |
 | CapabilityDiscovery | Implementado (registro local) | `hub.discover`, `list_agent_tools`, `get_agent_prompt` |
 
 ## 4. Fluxos de trabalho e automação
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| WorkflowEngine | Parcial | `hub.workflow`; passos explícitos, sem autonomia nem recursão |
-| TaskDecomposer | Parcial | `task.decomposer`; grafos supplied, sem planeamento autónomo ou scheduler |
+| WorkflowEngine | Implementado (limitado) | `hub.workflow` e `hub.run`; planos explícitos, confirmação e sem recursão/autonomia |
+| TaskDecomposer | Parcial | `task.decomposer`; grafos fornecidos, sem planeamento autónomo ou scheduler |
 | ScheduleEngine | Pendente | Tarefas agendadas não suportadas |
 | WebhookManager | Pendente | Webhooks não suportados |
 | EventBus | Pendente | Eventos entre ferramentas não suportados |
-| BatchProcessor | Parcial | `batch.processor`; operações fixas em JSON supplied, sem ficheiros de lote ou autonomia |
+| BatchProcessor | Implementado (limitado) | `batch.processor`; operações fixas em JSON e ficheiros limitados do workspace, sem autonomia |
 | ToolMaker | Parcial | `tool.make`; apenas modelos para revisão |
 | ToolBenchmark | Implementado (local) | `tool.benchmark`; duração e memória locais |
-| ResultVerifier | Parcial | `hub.verify`; subconjunto de esquema e igualdade profunda |
-| ArtifactManager | Implementado (local) | `artifact.save/list/get/delete/clean` |
+| ResultVerifier | Implementado (subconjunto) | `hub.verify` e `hub.run`; subconjunto de esquema e igualdade profunda |
+| ArtifactManager | Implementado (local) | `artifact.save/list/get/delete/clean`; `hub.run` guarda relatórios e outputs opcionais |
 
 ### Os dez passos do HUB
 
 | Passo | Estado atual |
 | --- | --- |
-| Receber objetivo | Parcial — objetivo fornecido |
-| Identificar ferramentas | Parcial — descoberta e classificação lexical |
-| Selecionar ferramentas | Parcial — recomendação deve ser revista |
-| Organizar sequência | Parcial — passos fornecidos, sem planeador autónomo |
-| Executar operações | Implementado para fluxos explícitos permitidos |
-| Verificar resultados | Parcial — esquema limitado e valor esperado |
-| Retornar resultados relevantes | Parcial — resumos e referências de artefactos |
-| Guardar ficheiros centralmente | Parcial — ArtifactManager existe; o fluxo não guarda automaticamente |
-| Evitar chamadas desnecessárias | Parcial — descoberta/classificação/lista permitida |
-| Controlar tokens | Parcial — resultados compactos e `maxTokens` |
+| Receber objetivo | Implementado — objetivo/task explícito |
+| Identificar ferramentas | Parcial — descoberta/classificação lexical; o plano é fornecido, não descoberto autonomamente |
+| Selecionar ferramentas | Implementado para planos explícitos com `allowTools` opcional; recomendação continua revista |
+| Organizar sequência | Implementado para até 20 passos explícitos, sem planeador autónomo |
+| Executar operações | Implementado após `confirm:true`; dry-run não chama tools |
+| Verificar resultados | Implementado (subconjunto) — `hub.verify`, schema e valor esperado |
+| Retornar resultados relevantes | Implementado — resultados compactos, `called`/`avoided` e referências de artefactos |
+| Guardar ficheiros centralmente | Implementado (local) — relatório de `hub.run` e outputs opcionais através do ArtifactManager |
+| Evitar chamadas desnecessárias | Implementado para dry-run, allowlist e chamadas duplicadas exatas |
+| Controlar tokens | Implementado — resultados compactos, limites de entrada/saída e `maxTokens` |
 
-O HUB continua **parcial**, não é um orquestrador autónomo completo.
+O HUB continua **parcial** como orquestrador autónomo completo; `hub.run` executa apenas planos explícitos confirmados.
 
 ## 5. Programação e ferramentas de desenvolvimento
 
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
-| GitPilot | Parcial | `git.pilot`; análise de diff/log supplied, sem ler repositório ou executar git |
+| GitPilot | Implementado (limitado) | `git.pilot`; diff/log fornecidos ou log/diff somente leitura confinado no workspace; outros comandos Git pendentes |
 | ErrorDoctor | Implementado (local) | `error.doctor`; diagnóstico heurístico de erros supplied, sem execução de código |
 | DependencyMapper | Parcial | `code.dependencies`; importações estáticas de fontes fornecidos |
 | TestGenerator | Parcial | `tool.make`; apenas modelos de teste |
@@ -209,11 +212,11 @@ O HUB continua **parcial**, não é um orquestrador autónomo completo.
 | Capacidade | Estado | Referência |
 | --- | --- | --- |
 | ArtifactManager | Implementado (local) | Ver secção 4 |
-| FileWatcher | Pendente | Detecção de alterações não suportada |
-| FileSearch | Pendente | Ver secção 3 |
-| UniversalPreview | Parcial | Apenas dados fornecidos limitados |
-| MultiFormatReader | Parcial | Apenas formatos suportados |
-| UniversalConverter | Parcial | Apenas conversões do DataForge |
+| FileWatcher | Implementado (one-shot) | `file.watcher`; snapshots/diffs instantâneos, sem daemon |
+| FileSearch | Implementado (limitado) | `file.search`; pesquisa literal limitada no workspace |
+| UniversalPreview | Implementado (limitado) | `file.preview`; apenas ficheiros seguros do workspace |
+| MultiFormatReader | Implementado (limitado) | `file.reader`; apenas formatos DataForge suportados |
+| UniversalConverter | Implementado (limitado) | `file.convert`; conversões DataForge com dry-run/ArtifactManager |
 
 ## 12. Objetivo final
 
