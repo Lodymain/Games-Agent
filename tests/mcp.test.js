@@ -8,13 +8,25 @@ test("MCP server lists tools", async () => {
     id: 1,
     method: "tools/list",
   });
-  assert.equal(response.result.tools.length, 16);
+  assert.equal(response.result.tools.length, 66);
   const speechTool = response.result.tools.find((tool) => tool.name === "synthesize_speech");
   assert.ok(speechTool);
   assert.ok(speechTool.inputSchema.properties.bitrate.enum.includes(128));
   assert.equal(speechTool.inputSchema.properties.speed.minimum, 0.5);
   assert.ok(response.result.tools.some((tool) => tool.name === "mesh.create"));
   assert.ok(response.result.tools.some((tool) => tool.name === "sprite.create"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "web.navigate"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "web.login"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "code.python_ast"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "code.javascript_ast"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "code.typescript_ast"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "context.smart_context"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "context.manager"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "db.sqlite"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "db.postgres"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "code.rust_metrics"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "memory.vault"));
+  assert.ok(response.result.tools.some((tool) => tool.name === "knowledge.graph"));
 });
 
 test("MCP creative tools execute mesh and sprite requests", async () => {

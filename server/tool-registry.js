@@ -1,4 +1,13 @@
 import { estimateTokens } from "./token-budget.js";
+import { WEB_TOOL_REGISTRY } from "./web-tool-registry.js";
+import { CODE_TOOL_REGISTRY } from "./code-tool-registry.js";
+import { CONTEXT_TOOL_REGISTRY } from "./context-tool-registry.js";
+import { DATABASE_TOOL_REGISTRY } from "./database-tool-registry.js";
+import { MEMORY_TOOL_REGISTRY } from "./memory-tool-registry.js";
+import { DATA_TOOL_REGISTRY } from "./data-tools.js";
+import { DEVELOPER_TOOL_REGISTRY } from "./developer-tools.js";
+import { ARTIFACT_TOOL_REGISTRY } from "./artifact-manager.js";
+import { HUB_TOOL_REGISTRY } from "./hub-tools.js";
 
 const meshSchema = {
   type: "object",
@@ -165,6 +174,15 @@ export const TOOL_REGISTRY = [
     description: "Check narration clarity, repetition, generic phrases, and sentence length.",
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
   },
+  ...WEB_TOOL_REGISTRY,
+  ...CODE_TOOL_REGISTRY,
+  ...CONTEXT_TOOL_REGISTRY,
+  ...DATABASE_TOOL_REGISTRY,
+  ...MEMORY_TOOL_REGISTRY,
+  ...DATA_TOOL_REGISTRY,
+  ...DEVELOPER_TOOL_REGISTRY,
+  ...ARTIFACT_TOOL_REGISTRY,
+  ...HUB_TOOL_REGISTRY,
 ];
 
 export function listToolRegistry(category) {

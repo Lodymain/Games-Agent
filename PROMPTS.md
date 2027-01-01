@@ -63,7 +63,93 @@ requested; return the artifact URL and frame metadata.
 ## Compact agent-tool discovery
 
 ```text
-Call GET /api/tools/prompt?category=3d, sprites, or language before using a
-tool. Use only the relevant tool names and return compact JSON. Do not repeat
-full schemas or send unrelated conversation context.
+Call GET /api/tools/prompt?category=3d, sprites, language, web, code, context,
+database, or memory before using a tool. Use only the relevant tool names and return compact JSON.
+Do not repeat full schemas or send unrelated conversation context.
+```
+
+## Compact authorized web research
+
+```text
+Use only sites and accounts you are authorized to access. Fetch with web.navigate
+and request a modest maxTokens budget. Return extracted facts and source URLs,
+not raw HTML, cookies, passwords, or form values. Review quality.warnings before
+using the content. For login, use web.login with passwordEnv set to
+VOICEFORGE_WEB_PASSWORD_SITE and authorized:true; never ask for a password in chat or bypass CAPTCHA/2FA.
+Close the session when done.
+```
+
+## Compact programming-language analysis
+
+```text
+Use code.python_ast for Python 3, code.javascript_ast for JavaScript/JSX, or
+code.typescript_ast for TypeScript/TSX. Send only the source needed for the
+current review. These tools parse statically and never execute the source.
+Return compact diagnostics, stats, and symbols rather than repeating the full
+source. Review quality.warnings and do not treat parsing as a test or security
+audit. Python 3 is required only for the Python tool.
+```
+
+## Compact context and token optimization
+
+```text
+Use the context.* category for deterministic context compaction, line diffs,
+recall over caller-supplied fragments, tool ranking, JSON shrinking, token
+profiles, prompt compilation, budgets, deduplication, extractive summaries,
+and section management. Send only the required text or fragments.
+SemanticDiff is lexical, not model-based semantic equivalence. SmartSummarizer
+is extractive, not generative. Review quality.warnings before using output.
+These context tools do not persist memory, access local files, execute code, or perform
+autonomous workflows. See ROADMAP.md for pending capabilities.
+```
+
+## Compact persistent memory and knowledge
+
+```text
+Use memory.vault for persistent SQLite records, memory.search for compact
+keyword/synonym/heuristic results, memory.update for metadata merges, and
+memory.clean for dry-run cleaning candidates. Deletion through memory.clean
+requires apply:true and confirmed:true. Use memory.snapshot to save, list,
+retrieve, or delete versioned JSON task state; action:get with version reads
+an older snapshot.
+
+Use knowledge.graph for entities, relations, neighborhoods, and entity search.
+Use knowledge.extract only with supplied documents, conversations, or HTML;
+it makes no network request and uses local heuristics, not generative AI or
+embeddings. Prefer snippets and graph summaries to reduce token use. The vault
+is not encrypted and does not provide authenticated multi-tenant access control.
+Never put database paths or connection strings in tool arguments; configure
+XZARVON_MEMORY_DB in the trusted runtime environment instead.
+```
+
+## Compact database and multi-language tools
+
+```text
+Use db.sqlite only for isolated in-memory SQLite operations; it does not open
+files and blocks ATTACH, PRAGMA, extensions, and file functions. Use db.postgres
+only with authorized:true and XZARVON_POSTGRES_URL in the runtime environment.
+Never put connection strings in tool arguments or chat. PostgreSQL queries are
+read-only unless allowWrite:true is explicitly authorized. Use code.rust_metrics
+only for static Rust metrics; it requires Rust/Cargo or XZARVON_RUST_BIN and
+does not compile or execute submitted source. Review all warnings before use.
+```
+
+## Compact local P1/P2 tools
+
+```text
+Use data.forge/data.detect only for supplied JSON, JSONL/NDJSON, CSV/TSV, XML,
+a YAML subset, or text. Do not claim arbitrary file reading, full YAML, PDF,
+DOCX, or XLSX support. Use response.validate/schema.infer only for the bounded
+schema subset and deterministic inference; these are not generative or complete
+JSON Schema validators. Use code.metrics/code.dependencies for static lexical
+analysis only; never execute submitted source.
+
+Use artifact.save/list/get/delete/clean for local versioned artifacts. Deletion
+and cleanup require confirmation. Use hub.discover/hub.route for compact
+ranking, hub.workflow only for explicit allowlisted steps, and hub.verify for
+schema-subset checks. tool.make returns reviewable templates only: it does not
+write or execute files. tool.benchmark discards outputs. No autonomous planner,
+recursive workflow, automatic artifact saving, [LOCAL] P3, [MODELO], [PESADO],
+or new dependency is activated. See ROADMAP.md for current statuses and
+ROADMAP-ANNEX.md for preserved historical requirements.
 ```

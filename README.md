@@ -1,8 +1,8 @@
 # VoiceForge
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, and also provides original tools for explicit 3D mesh data and pixel sprites. Video generation is not part of this project.
+VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, includes deterministic context/token optimization tools, and adds persistent SQLite-backed memory and knowledge tools. Video generation is not part of this project.
 
-The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English.
+The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration, web and context planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English. See [ROADMAP.md](ROADMAP.md) for the complete requested capability list and its implementation status.
 
 ## Features
 
@@ -34,18 +34,68 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - Combine frames into a PNG sprite sheet with frame metadata;
 - Paint directly in the browser workshop and download PNG files.
 
+### Authorized web tools
+
+- `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` are available through the shared agent-tool registry;
+- HTTP(S) navigation keeps cookies only in an expiring in-memory session; raw HTML and cookies are not returned, and known submitted values/passwords are redacted from the payload;
+- Server-rendered POST login forms preserve hidden fields such as CSRF tokens and read passwords from a runtime environment variable;
+- Compact extraction removes scripts/styles, deduplicates links, limits metadata, and reports estimated token savings plus review warnings;
+- Sensitive URL query values are redacted in returned URLs and links;
+- Only use sites and accounts you own or are authorized to access. CAPTCHA/2FA bypass and JavaScript-only rendering are not claimed; use a reviewed browser adapter for those cases.
+
+### Programming-language tools
+
+- `code.python_ast` parses Python 3 with the standard-library AST; Python source is never executed;
+- `code.javascript_ast` parses JavaScript and JSX with the TypeScript compiler API;
+- `code.typescript_ast` parses TypeScript and TSX without type-checking or executing the source;
+- Results include compact syntax diagnostics, function/class/import counts, up to 80 symbols, and estimated token savings;
+- Source is limited to 200,000 characters, filenames are reduced to logical basenames, and diagnostics/symbols are capped to avoid flooding the agent context;
+- These are static analysis tools, not arbitrary code execution, project builders, or security scanners.
+
+### Multi-language runtime adapters
+
+- `db.sqlite` uses Python's standard-library SQLite engine in memory; it does not open database files and blocks file/extension escape operations;
+- `db.postgres` is implemented in TypeScript with `pg` and `tsx`; it requires `authorized:true` and the runtime-only `XZARVON_POSTGRES_URL`, with read-only queries by default;
+- `code.rust_metrics` uses the dependency-free crate in `rust/`; install Rust/Cargo or set `XZARVON_RUST_BIN` to run it, and submitted Rust source is never compiled or executed;
+- TypeScript adapter checks run with `npm run typecheck`; tests use `pg-mem` for PostgreSQL-compatible local validation without external credentials.
+
+### Context and token tools
+
+- Fourteen `context.*` tools cover SmartContext, DiffAnswer, ContextRecall, ToolRouter, JSONShrink, TokenProfiler, PromptCompiler, ContextBudget, SemanticDiff, ResponseCompressor, PromptOptimizer, ContextDeduplicator, SmartSummarizer, and ContextManager;
+- These phase-one tools are deterministic and stateless; semantic similarity and summaries are explicitly heuristic/extractive, not generative AI or proof of meaning preservation;
+- The context tools themselves do not persist memory, access local files, execute code, or call external services; review `quality.warnings` before using compressed output;
+- The current Portuguese roadmap and its preserved historical requirements are tracked in [ROADMAP.md](ROADMAP.md) and [ROADMAP-ANNEX.md](ROADMAP-ANNEX.md).
+
+### Persistent memory and knowledge tools
+
+- Seven `memory.*`/`knowledge.*` tools cover MemoryVault, MemorySearch, MemoryUpdater, MemoryCleaner, StateSnapshot, KnowledgeGraph, and KnowledgeExtractor;
+- `memory.vault` persists records in SQLite, deduplicates exact normalized text, returns compact list/search results, and supports optional namespace scoping;
+- `memory.search` uses local keyword/synonym/vector-like heuristics rather than an external embedding model; `knowledge.extract` processes supplied text/HTML without making network requests;
+- `memory.clean` is a dry-run by default and deletion requires both `apply:true` and `confirmed:true`; `memory.snapshot` supports latest and historical JSON state versions;
+- The default database is `output/xzarvon/memory.sqlite`; set `XZARVON_MEMORY_DB` in the trusted server environment to choose another location. Tool arguments cannot provide paths or connection strings;
+- These tools do not provide encryption, authenticated multi-tenant access control, generative extraction, automatic retention policies, or real PostgreSQL-backed memory storage. See [ROADMAP.md](ROADMAP.md) for the remaining limits.
+
+### Local P1/P2 data, developer, artifact, and HUB tools
+
+- `data.forge` and `data.detect` provide bounded conversion/detection for supplied JSON, JSONL/NDJSON, CSV/TSV, XML, a YAML subset, and text; arbitrary file reading and full YAML are not included;
+- `response.validate` and `schema.infer` provide a bounded JSON Schema subset and deterministic structure inference, not generative or complete JSON Schema validation;
+- `code.metrics` and `code.dependencies` add lexical metrics and static import/require/use mapping without executing source or reading project files;
+- `artifact.save`, `artifact.list`, `artifact.get`, `artifact.delete`, and `artifact.clean` provide local IDs, versions, metadata, registered downloads, and confirmed cleanup through `XZARVON_ARTIFACT_DIR` or `output/`;
+- `hub.discover`, `hub.route`, `hub.workflow`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning, recursive workflows, or automatic artifact saving;
+- `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, generative capabilities, heavyweight integrations, and new dependencies remain pending. See [ROADMAP.md](ROADMAP.md) for exact statuses and limitations.
+
 ### Agent workflows
 
-- Sixteen MCP tools covering audio, mesh, sprites, text optimization, quality checks, tool discovery, and compact agent prompts;
+- Sixty-six MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
-- Compact tool prompts that avoid repeatedly sending full schemas;
+- Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
 - Reusable JSON recipes and Claude Code skills under `recipes/` and `.claude/skills/`;
 - Responsive dark and light themes and automated tests.
 
 ## Quick start
 
-Requirements: Node.js 20 or newer.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
 
 ```bash
 npm install
@@ -97,11 +147,16 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, and language tools:
+List registered mesh, sprite, language, web, code, context, database, and memory tools:
 
 ```bash
 node cli/tools.js tools
 node cli/tools.js tools --category sprites
+node cli/tools.js tools --category web
+node cli/tools.js tools --category code
+node cli/tools.js tools --category context
+node cli/tools.js tools --category database
+node cli/tools.js tools --category memory
 node cli/tools.js prompt --category 3d
 ```
 
@@ -123,7 +178,50 @@ Create a PNG sprite:
 node cli/tools.js call sprite.create '{"width":8,"height":8,"color":"#b5f36a"}' --output output/pixel.png
 ```
 
-The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
+Extract a public page once without retaining a session:
+
+```bash
+node cli/tools.js call web.extract '{"url":"https://example.com","maxTokens":800}'
+```
+
+Analyze TypeScript without executing it:
+
+```bash
+node cli/tools.js call code.typescript_ast '{"source":"interface User { name: string }"}'
+```
+
+Analyze Python with the same compact JSON approach (Python 3 required):
+
+```bash
+node cli/tools.js call code.python_ast '{"source":"def greet(name):\n    return name\n"}'
+```
+
+Compact a JSON value without executing it:
+
+```bash
+node cli/tools.js call context.json_shrink '{"value":{"empty":null,"keep":42},"removeEmpty":true}'
+```
+
+Create and query an isolated in-memory SQLite database:
+
+```bash
+node cli/tools.js call db.sqlite '{"operations":[{"sql":"create table notes(id integer primary key, body text)"},{"sql":"insert into notes(body) values (?)","params":["hello"]},{"sql":"select * from notes"}]}'
+```
+
+Persist and search a memory (Python 3 required; the database path comes only from `XZARVON_MEMORY_DB` or the default output directory):
+
+```bash
+node cli/tools.js call memory.vault '{"action":"put","namespace":"demo","text":"SQLite stores agent memory."}'
+node cli/tools.js call memory.search '{"namespace":"demo","query":"base de dados","limit":5}'
+```
+
+Extract supplied HTML without fetching a URL:
+
+```bash
+node cli/tools.js call knowledge.extract '{"namespace":"demo","documents":[{"title":"Decision","html":"<p>Important: use SQLite for memory.</p>"}]}'
+```
+
+For a multi-step login session, use the MCP or HTTP server so the in-memory session ID remains available between calls. `web.login` also accepts `url` for a one-shot CLI request. The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
 
 ## HTTP API
 
@@ -237,6 +335,68 @@ curl -X POST http://localhost:8000/api/tools/call \
 
 Use `includeData: true` only when a caller explicitly needs base64 in JSON. For sprite chaining, use `includePixels: true` to receive updated hex pixel rows; otherwise use the returned artifact URL or local path.
 
+### Authorized web tools
+
+Discover the compact web category without loading every schema:
+
+```text
+GET /api/tools?category=web&compact=1
+```
+
+Navigate and extract a page through the generic tool endpoint:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"web.navigate","arguments":{"url":"https://example.com","maxTokens":800}}'
+```
+
+The response contains a `sessionId`, compact text, links, form metadata, token metrics, and quality warnings. Use that ID with `web.click`, `web.submit`, `web.extract`, or `web.close`. Sessions and cookies expire after 30 minutes in memory and are never written to disk.
+
+For an authorized server-rendered login, set the password in the **server process environment**, not in the HTTP request:
+
+```bash
+export VOICEFORGE_WEB_PASSWORD_SITE='replace-with-a-runtime-secret'
+```
+
+Then call `web.login` with `passwordEnv: "VOICEFORGE_WEB_PASSWORD_SITE"`, `username`, `authorized: true`, and the current `sessionId`. Hidden form fields are submitted internally; known passwords and submitted values are redacted from the response. Review any remote page content before sharing it. `followupUrl` can be used to verify a protected page; a successful HTTP response is not proof that authentication succeeded.
+
+Only use this with sites and accounts you are authorized to access. The tool does not bypass CAPTCHA, 2FA, or JavaScript-only authentication. Local/private addresses require an explicit `allowPrivateNetwork: true` and are intended for local tests.
+
+### Programming-language analysis
+
+Call the static analyzers through the same generic tool endpoint:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"code.typescript_ast","arguments":{"source":"const answer: number = 42;"}}'
+```
+
+Use `code.javascript_ast` for JavaScript/JSX and `code.python_ast` for Python 3. The response contains compact diagnostics, stats, symbols, token metrics, and quality warnings. Source code is parsed but never executed; these tools do not replace tests, type-checking, or a security review.
+
+Context tools use the same generic endpoint and never perform external actions:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"context.token_profiler","arguments":{"text":"Repeat this. Repeat this."}}'
+```
+
+See [ROADMAP.md](ROADMAP.md) for the full capability plan and the limits of each heuristic.
+
+Database tools use the same endpoint. `db.sqlite` is memory-only; `db.postgres` requires `authorized:true` and the runtime environment variable `XZARVON_POSTGRES_URL`, and never accepts a connection string in tool arguments.
+
+Persistent memory uses the same generic endpoint and the Python bridge:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"memory.vault","arguments":{"action":"put","namespace":"demo","text":"Persistent agent memory."}}'
+```
+
+List/search return compact snippets; request full text explicitly with `memory.vault` `action:get`. Memory database paths and connection strings are not accepted in tool arguments. Review the roadmap before treating the vault as an encrypted or authenticated multi-tenant store.
+
 ### Creative brief
 
 ```bash
@@ -272,7 +432,13 @@ The server exposes:
 - `mesh.create`, `mesh.grid`, `mesh.transform`, `mesh.stats`, `mesh.export_obj`, and `mesh.export_glb`;
 - `sprite.create`, `sprite.operations`, and `sprite.sheet`;
 - `text.optimize` and `text.quality`;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery.
+- `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` for authorized compact web workflows;
+- `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, `code.rust_metrics`, `code.metrics`, and `code.dependencies` for static source analysis and lexical/dependency metrics;
+- `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
+- `data.forge`/`data.detect`, `response.validate`/`schema.infer`, `artifact.*`, and `hub.*`/`tool.*` for the local P1/P2 capabilities described above;
+- Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
+- Seven `memory.*`/`knowledge.*` tools for persistent SQLite memory, heuristic search/update/cleaning, versioned snapshots, knowledge graphs, and local extraction;
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, `memory`, `data`, `developer`, `artifacts`, and `hub`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -289,7 +455,13 @@ The project uses a **selective context + chunked planning + stable cache prefix*
 
 For creative tools, discover only the relevant category and return compact JSON plus artifact references. Do not send full schemas or base64 through the model context unless necessary.
 
-Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output.
+For web research, fetch once and return extracted text plus only the links/forms needed for the next action. The web tools remove non-content elements, collapse whitespace, deduplicate links, cap metadata, and mark truncation instead of silently losing content. `maxTokens` budgets extracted text; metadata is additional. Review the `quality.warnings` field before using the result in a project.
+
+For programming-language tools, send source only to the relevant static parser and return diagnostics plus a small symbol summary. Do not paste the full source back into the agent context unless a specific review requires it. The code tools cap symbols and diagnostics and explicitly report syntax review needs.
+
+For context tools, send only the text or supplied fragments needed for the current task. Return compact output plus `quality.warnings`; do not treat lexical similarity as semantic proof or an extractive summary as a generative summary. For memory, prefer `memory.search` snippets and graph summaries instead of repeatedly returning full records; use `memory.vault` `action:get` only when the full record is needed. The full roadmap distinguishes implemented tools from pending capabilities.
+
+Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output. Compact context is a way to preserve useful detail with less noise, not a substitute for reviewing sources.
 
 ## Content quality
 
@@ -319,7 +491,10 @@ Original VoiceForge application code is distributed under the MIT license in `LI
 Third-party dependencies retain their own licenses:
 
 - `mespeak` 2.0.2 — GPL; see `THIRD_PARTY_NOTICES.md` and `licenses/mespeak-GPL-3.0.txt`;
-- `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`.
+- `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`;
+- `node-html-parser` 9.1.0 — MIT; see `THIRD_PARTY_NOTICES.md` and `licenses/node-html-parser-MIT.txt`. Its transitive dependencies retain their own licenses;
+- `typescript` 5.9.3 — Apache-2.0; see `THIRD_PARTY_NOTICES.md` and `licenses/typescript-Apache-2.0.txt`;
+- `pg` 8.23.1, `tsx` 4.23.18, and development-only `pg-mem` 3.0.14 / `@types/*` — MIT; see `THIRD_PARTY_NOTICES.md` and the corresponding files in `licenses/`.
 
 **The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
@@ -328,11 +503,15 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, web/code/context/database/memory/data/developer/artifact/HUB adapters, planning, and shared tools
+rust/         Dependency-free Rust static metrics core and Cargo configuration
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
+tsconfig.json TypeScript adapter type-checking configuration
 recipes/      Compact explicit mesh and sprite inputs
-.claude/      Claude Code skills for narration, mesh, and sprites
+.claude/      Claude Code skills for narration, mesh, sprites, web research, code analysis, and context optimization
+ROADMAP.md    Current Portuguese capability list and implementation status
+ROADMAP-ANNEX.md  Preserved historical requirements and phase decisions
 public files  index.html, styles.css, script.js, creative.js, and favicon.svg
 tests/        Node test runner tests
 licenses/     Third-party license texts
@@ -345,4 +524,10 @@ licenses/     Third-party license texts
 - MP3 encoding currently uses the included JavaScript dependency; FFmpeg is not required.
 - GLB export triangulates polygon faces with a fan and does not attempt automatic repair of invalid geometry.
 - Long or complex scripts may need editing for natural pronunciation.
+- Web tools support HTTP(S) and server-rendered forms, not a full JavaScript browser. JavaScript-only pages, CAPTCHA, and 2FA require a separate reviewed integration and user completion.
+- Web sessions are in memory only; closing a session does not log out the remote site. Keep session IDs private and use a trusted local/server deployment.
+- Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
+- Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
+- `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, autonomous workflows, and the complete XZARVON HUB remain pending. Explicit local `hub.workflow` sequences are partial and require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

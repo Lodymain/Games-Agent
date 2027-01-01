@@ -10,6 +10,7 @@ import { createSpeechPlan } from "./token-budget.js";
 import { analyzeScript, buildCreativeBrief } from "./script-quality.js";
 import { executeAgentTool } from "./agent-tools.js";
 import { buildToolPrompt, getToolDefinition, listToolRegistry, listToolSummaries } from "./tool-registry.js";
+import { resolveArtifactDownload } from "./artifact-manager.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_DIR = path.join(ROOT, "output");
@@ -28,6 +29,7 @@ const STATIC_FILES = new Map([
   ["/README.md", { file: "README.md", type: "text/markdown; charset=utf-8" }],
   ["/LICENSE", { file: "LICENSE", type: "text/plain; charset=utf-8" }],
   ["/PROMPTS.md", { file: "PROMPTS.md", type: "text/markdown; charset=utf-8" }],
+  ["/ROADMAP.md", { file: "ROADMAP.md", type: "text/markdown; charset=utf-8" }],
   ["/LICENSE_POLICY.md", { file: "LICENSE_POLICY.md", type: "text/markdown; charset=utf-8" }],
   [
     "/THIRD_PARTY_NOTICES.md",
@@ -253,22 +255,31 @@ async function serveAudio(request, response, url) {
 
 async function serveArtifact(request, response, url) {
   const filename = path.basename(url.pathname);
-  if (!/^(?:mesh|sprite|sprite-sheet)-[a-f0-9]{24}\.(?:obj|glb|png)$/.test(filename)) {
-    sendError(response, 404, "Artifact not found.", "NOT_FOUND");
-    return;
+  const legacy = /^(?:mesh|sprite|sprite-sheet)-[a-f0-9]{24}\.(?:obj|glb|png)$/.test(filename);
+  let artifactPath;
+  let mimeType;
+  if (legacy) {
+    artifactPath = path.join(OUTPUT_DIR, filename);
+    const extension = path.extname(filename).slice(1);
+    mimeType = extension === "png"
+      ? "image/png"
+      : extension === "glb"
+        ? "model/gltf-binary"
+        : "text/plain; charset=utf-8";
+  } else {
+    const artifact = await resolveArtifactDownload(filename);
+    if (!artifact) {
+      sendError(response, 404, "Artifact not found.", "NOT_FOUND");
+      return;
+    }
+    artifactPath = artifact.filePath;
+    mimeType = artifact.mimeType;
   }
-  const artifactPath = path.join(OUTPUT_DIR, filename);
   if (!(await fileExists(artifactPath))) {
     sendError(response, 404, "Artifact not found.", "NOT_FOUND");
     return;
   }
   const content = await readFile(artifactPath);
-  const extension = path.extname(filename).slice(1);
-  const mimeType = extension === "png"
-    ? "image/png"
-    : extension === "glb"
-      ? "model/gltf-binary"
-      : "text/plain; charset=utf-8";
   response.writeHead(200, {
     "Content-Type": mimeType,
     "Content-Length": content.length,
