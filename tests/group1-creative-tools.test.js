@@ -128,4 +128,7 @@ test("sprite.timeline rejects invalid, excessive, and hostile frame input", asyn
   const hostile = await call("sprite.timeline", { frames: [{ id: "../frame", width: 1, height: 1, color: "#ffffff" }] });
   assert.equal(hostile.frames[0].id, "../frame");
   assert.equal(hostile.write, false);
+  const unsafe = JSON.parse('{"frames":[{"width":1,"height":1,"__proto__":{"polluted":true}}]}');
+  await expectError("sprite.timeline", unsafe, "P2_UNSAFE_KEY");
+  assert.equal({}.polluted, undefined);
 });

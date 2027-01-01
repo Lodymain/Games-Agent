@@ -8,6 +8,7 @@ import {
 import { createSprite, encodePng, spriteFromPixels } from "./sprite.js";
 import { decodePngBase64, rgbaHex } from "./png-codec.js";
 import {
+  assertSafeKeys,
   p2Error,
   requireArray,
   requireBoolean,
@@ -273,6 +274,7 @@ function pixelRows(sprite) {
 
 function spriteTimeline(args) {
   const input = requireArray(args.frames, "frames", { min: 1, max: MAX_TIMELINE_FRAMES });
+  assertSafeKeys(input, "frames");
   const fps = args.fps === undefined ? null : requireNumber(args.fps, "fps", { min: 0.001, max: 1000 });
   if (fps !== null && args.defaultDurationMs !== undefined) invalid("Provide either fps or defaultDurationMs, not both.", "TIMELINE_INVALID_DURATION");
   const defaultDuration = fps === null ? requireNumber(args.defaultDurationMs === undefined ? 100 : args.defaultDurationMs, "defaultDurationMs", { min: 1, max: 86400000 }) : 1000 / fps;
