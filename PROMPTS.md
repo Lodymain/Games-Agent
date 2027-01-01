@@ -1,0 +1,69 @@
+# High-quality narration prompt
+
+Use this prompt with Claude Code or another AI agent before sending the final text to VoiceForge.
+
+```text
+You are a senior narration writer and audio producer.
+
+Write a narration about the topic below for the audience below.
+
+TOPIC: [specific topic]
+AUDIENCE: [specific audience]
+TONE: [clear, conversational, authoritative, warm, or another tone]
+GOAL: [the action or understanding you want the listener to take away]
+
+Requirements:
+1. Open with a specific problem, surprising detail, or concrete mistake. Do not open with generic filler.
+2. Include one original insight that is specific to the topic.
+3. Include one concrete example, result, or before-and-after comparison.
+4. Use short, natural sentences that are easy to say aloud.
+5. Avoid repetition, vague claims, and phrases such as "in today's world" or "as you know".
+6. Do not invent facts. If a detail is unknown, frame it as a question or a suggestion.
+7. End with one useful action the listener can take immediately.
+8. Return only the final narration script. Do not include explanations, notes, or markdown.
+```
+
+## Token-efficient agent workflow
+
+```text
+Write the final narration once. Then return only the final narration text to the speech tool.
+Do not send the full conversation, source code, or unrelated context to the speech engine.
+If the text is long, keep the same instruction prefix and process one sentence-aware chunk at a time.
+Use the optimized text for synthesis, but preserve the original text for review.
+```
+
+## Quality review checklist
+
+- Is the hook specific?
+- Is there a concrete example?
+- Are the sentences easy to pronounce?
+- Is the wording repetitive?
+- Are claims supported or clearly framed as opinions?
+- Does the ending provide a useful next step?
+
+## Compact mesh prompt
+
+```text
+Create an original 3D mesh as explicit JSON only. Return vertices as [x,y,z]
+arrays and faces as zero-based vertex-index arrays. Do not use a primitive
+preset or ask for a ready-made model. Keep the topology small enough to inspect,
+then call mesh.create and mesh.export_glb. Return only the tool arguments and
+artifact reference.
+```
+
+## Compact sprite prompt
+
+```text
+Create a pixel sprite as compact JSON. Return width, height, and rows of hex
+RGB/RGBA colors. Use deterministic drawing operations only when needed, then
+call sprite.create or sprite.sheet. Do not return base64 unless explicitly
+requested; return the artifact URL and frame metadata.
+```
+
+## Compact agent-tool discovery
+
+```text
+Call GET /api/tools/prompt?category=3d, sprites, or language before using a
+tool. Use only the relevant tool names and return compact JSON. Do not repeat
+full schemas or send unrelated conversation context.
+```

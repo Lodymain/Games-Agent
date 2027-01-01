@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "voiceforge": {
+      "command": "node",
+      "args": ["/absolute/path/to/voiceforge/mcp/server.js"]
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# Third-party notices
+
+VoiceForge original application code is provided under the MIT license in `LICENSE`.
+The following npm dependencies are separate third-party works and retain their own licenses.
+
+## mespeak 2.0.2
+
+- Package: `mespeak`
+- Source: https://github.com/mikolalysenko/mespeak
+- Upstream project: https://www.masswerk.at/mespeak/
+- Declared license: GPL
+- Copyright notice from the upstream README: Copyright (c) 2011-2013 Norbert Landsteiner.
+- Use in VoiceForge: local WAV speech synthesis through the npm dependency.
+- License text: `licenses/mespeak-GPL-3.0.txt`.
+
+The upstream package describes its code as GNU GPL. Confirm the upstream license version and terms before redistributing a combined package.
+
+## @breezystack/lamejs 1.2.7
+
+- Package: `@breezystack/lamejs`
+- Source: https://github.com/shijinyu/lamejs
+- Original project: https://github.com/zhuker/lamejs
+- Declared license: LGPL-3.0
+- Use in VoiceForge: local MP3 encoding of generated PCM audio.
+- License texts: `licenses/lamejs-LGPL-3.0.txt` and `licenses/lamejs-LAME-LICENSE.txt`.
+
+## Optional @pedrobef/vozz 0.3.0 adapter
+
+- Package: `@pedrobef/vozz`
+- Source: https://github.com/Pedro21062014/vozz
+- Author: Pedro Berbis Freire
+- Declared license: Apache-2.0
+- Use in VoiceForge: optional local Brazilian Portuguese formant synthesis through `server/vozz-provider.js`.
+- Installation is separate: `npm install --ignore-scripts --no-save --package-lock=false @pedrobef/vozz@0.3.0`.
+- License text for reference: `licenses/vozz-Apache-2.0.txt`.
+
+The optional package is not installed by the main dependency set. Its neural ONNX installer is skipped; only the pure-JavaScript formant synthesizer is used. The package and its dependencies retain their own terms.
+
+## Compliance note
+
+VoiceForge does not relicense these dependencies. If you redistribute a combined package, you are responsible for reviewing and complying with the applicable license terms, including copyright notices, license texts, modification notices, and source-availability requirements where applicable.

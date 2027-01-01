@@ -1,0 +1,23 @@
+{
+  "name": "voiceforge",
+  "version": "1.0.0",
+  "description": "Agent-ready audio, explicit 3D mesh, and pixel sprite studio with token-aware workflows.",
+  "type": "module",
+  "main": "server/index.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "cli": "node cli/index.js",
+    "tools": "node cli/tools.js",
+    "mcp": "node mcp/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
+    "mespeak": "2.0.2"
+  }
+}
