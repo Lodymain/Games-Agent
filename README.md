@@ -90,13 +90,13 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 ### Confined workspace files and read-only Git
 
-- Set `XZARVON_WORKSPACE_DIR` in the trusted server environment to a directory you own. Without it, the six workspace tools return an explicit `enabled:false`/`disabled:true` payload rather than reading arbitrary paths. Artifacts are stored separately through `XZARVON_ARTIFACT_DIR` or `output/`;
-- The `files` category contains `file.search`, `file.reader`, `file.preview`, `file.watcher`, `file.convert`, and `local.index`. Reads are limited to bounded regular files and safe in-workspace symlinks; traversal, sensitive hidden/key paths, escaping symlinks, and output/size limits are enforced. `file.watcher` is a one-shot snapshot/diff, not a daemon. `file.convert` uses `dryRun:true` to prevent writing and otherwise saves through ArtifactManager;
+- Set `XZARVON_WORKSPACE_DIR` in the trusted server environment to a directory you own. Without it, the six original workspace tools return an explicit `enabled:false`/`disabled:true` payload rather than reading arbitrary paths. Artifacts are stored separately through `XZARVON_ARTIFACT_DIR` or `output/`;
+- The original `files` category tools are `file.search`, `file.reader`, `file.preview`, `file.watcher`, `file.convert`, and `local.index`; Group 2 adds `config.files` and `workspace.impact` to that category. Reads are limited to bounded regular files and safe in-workspace symlinks; traversal, sensitive hidden/key paths, escaping symlinks, and output/size limits are enforced. `file.watcher` is a one-shot snapshot/diff, not a daemon. `file.convert` uses `dryRun:true` to prevent writing and otherwise saves through ArtifactManager;
 - `git.pilot` also accepts `action:"log"` or `action:"diff"` in workspace mode. It supports only a conventional in-workspace `.git` directory, literal confined paths, and read-only Git log/diff. Sensitive hidden/key paths are excluded from diffs (with a `sensitiveExcluded` count), and Git runs with an isolated minimal config so `.git/config` cannot execute clean/smudge filters, external diff drivers, or textconv commands. Deleted and missing paths are bounded; parent-repository discovery, other Git commands, pathspec magic, and external Git directories are not supported.
 
 ### Local deterministic P2 tools
 
-The original 20 tools below, plus the 14 Group 1 tools described after that table, bring the P2 registry to 34 tools. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. Most use only caller-supplied arguments; `batch.processor` and `git.pilot` also accept the confined workspace inputs described above. They do not provide arbitrary reads outside that workspace, network requests, submitted-code execution, a scheduler, or webhook delivery. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
+The original 20 tools below, the 14 Group 1 tools described after that table, and the 18 deterministic Group 2 tools described below bring the P2 registry to **52 tools**. Every tool has an input schema, bounded validation, compact JSON output, tests, and dispatcher/MCP/HTTP/CLI dispatch. Most use only caller-supplied arguments; `batch.processor`, `git.pilot`, and the Group 2 workspace-aware tools also accept the confined workspace inputs described above. They do not provide arbitrary reads outside that workspace, network requests, submitted-code execution, a scheduler, or webhook delivery. Existing tools remain available for compatibility; broader capabilities that need those effects remain pending or partial in [ROADMAP.md](ROADMAP.md).
 
 | Tool | Purpose and boundary |
 | --- | --- |
@@ -142,6 +142,33 @@ These 14 additional tools are registered through the same dispatcher, MCP, HTTP,
 | `test.generator` | Reviewable structured test specifications from supplied/static analysis data; no test source execution, test execution, or file writes. |
 | `dependency.audit` | Static manifest/lock consistency and optional caller-supplied advisory matching; no install, lifecycle execution, CVE fetch, or security clearance. |
 
+### Group 2 of 2: deterministic data, safety, state, and reporting tools
+
+These **18 additional tools** are registered through the same dispatcher, MCP, HTTP, and CLI paths. `policy.engine` has a `check` **action**, not a separate `policy.check` tool; `result.handles` has a `slice` **action**, not a separate `result.slice` tool. No aliases were added.
+
+| Tool | Implemented subset and boundary |
+| --- | --- |
+| `schema.convert` | Convert supplied data or a bounded JSON Schema to JSON Schema, TypeScript, or SQL DDL; generated text is never executed. |
+| `config.files` | Confined workspace JSON read/validate/merge/diff/write. Writes are dry-run by omission and require explicit confirmation; traversal, sensitive paths, and escaping symlinks are blocked. |
+| `backup.physical` | Confined workspace backup to ArtifactManager with per-file and manifest SHA-256 hashes. Create is dry-run by default; verify is read-only and reports incomplete scans as invalid. |
+| `text.diff` | Bounded in-memory line diff and verified unified-patch application; no files or commands are accessed. |
+| `jsonpath.query` | Documented dot, bracket index/property, and wildcard subset over supplied JSON; no scripts, filters, recursive descent, or external references. |
+| `table.ops` | Bounded join, group, and pivot with fixed aggregates over supplied rows; no arbitrary expressions or external data source. |
+| `license.scanner` | Static license metadata from a supplied npm package-lock object; no lockfile path, network, install, lifecycle script, or legal clearance. |
+| `secret.scanner` | Regex and entropy heuristics with redacted output and bounded findings; false positives/negatives remain possible. |
+| `tool.budget` | Deterministic character-based estimates for the current or supplied catalog, with `core`, `dev`, `dados`, `criativo`, and `seguro` profiles; no tool is called and estimates are not billing. |
+| `policy.engine` | Restrictive policy validation/check with per-step explanations; it never executes a plan or grants authorization. |
+| `audit.chain` | Bounded process-local SHA-256 chain over secret-scanned/redacted events with append/verify/list; no trusted timestamp or persistent audit log. |
+| `run.replay` | Record, compare, and replay explicit `hub.run` plans with dry-run by default; recursive workflows remain blocked and side-effect authorization is independent. |
+| `injection.scan` | Bounded heuristic prompt-injection and unsafe-command indicators; text is scanned, never executed, and heuristics are documented as fallible. |
+| `workspace.impact` | Lexical read/write path, sensitive-path, side-effect, and authorization impact report; it does not access the filesystem or prove authorization. |
+| `result.handles` | Bounded process-local result storage, slicing, listing, and deletion with optional ArtifactManager persistence; state is isolated per run bus. |
+| `repo.map` | Bounded lexical repository/dependency mapping from supplied source or confined workspace files under token/file budgets; no source execution or network. |
+| `loop.guard` | Bounded process-local exact-call repeat/max-call detection with record/check/reset; no semantic loop proof, scheduler, or listener. |
+| `savings.report` | Deterministic token-savings measurement and JSON/Markdown reports from supplied values; optional ArtifactManager persistence is dry-run by default. |
+
+Physical workspace operations require a trusted `XZARVON_WORKSPACE_DIR`; artifact persistence uses `XZARVON_ARTIFACT_DIR` or `output/`. These tools do not activate `[LOCAL] P3`, `[MODELO]`, or `[PESADO]`, perform network requests, execute supplied code, start schedulers/listeners, or add dependencies. See [ROADMAP.md](ROADMAP.md) for detailed limits and real token measurements.
+
 Example compact CLI call:
 
 ```bash
@@ -159,7 +186,7 @@ The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `li
 
 ### Agent workflows
 
-- 107 MCP tools (102 dispatcher/CLI tools plus five MCP utilities) covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, confined workspace files and Git, all 34 deterministic P2 tools above, tool discovery, and compact agent prompts;
+- **125 MCP tools (120 dispatcher/CLI tools plus five MCP utilities)** covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, confined workspace files and Git, all **52 deterministic P2 tools** above (including the 18 Group 2 tools), tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -168,14 +195,14 @@ The same names work through `POST /api/tools/call` and MCP `tools/call`. Use `li
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. Workspace file tools additionally require a trusted `XZARVON_WORKSPACE_DIR`; workspace Git mode requires the `git` executable and a conventional repository at that root. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. Workspace file tools and Group 2 physical workspace operations additionally require a trusted `XZARVON_WORKSPACE_DIR`; workspace Git mode requires the `git` executable and a conventional repository at that root. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
 
 ```bash
 npm install
 npm start
 ```
 
-The server listens on `0.0.0.0:8000`. Open the XZARVON preview in the workspace or visit the address shown in the terminal.
+The server listens on `127.0.0.1:8000` by default, so it is not remotely exposed unless the operator explicitly sets `HOST=0.0.0.0` (or another host). Open the XZARVON preview in the workspace or visit the address shown in the terminal. Loopback does not add authentication; remote exposure should only be enabled behind a reviewed authentication/proxy layer.
 
 Run the tests:
 
@@ -509,10 +536,10 @@ The server exposes:
 - `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, `code.rust_metrics`, `code.metrics`, and `code.dependencies` for static source analysis and lexical/dependency metrics;
 - `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
 - `data.forge`/`data.detect`, `response.validate`/`schema.infer`, `artifact.*`, and `hub.*`/`tool.*` for the local P1/P2 capabilities described above;
-- The 20 deterministic P2 tools listed above, including `regex.genius`, `diagram.forge`, `data.deduplicator`, `error.doctor`, `query.optimizer`, `color.lab`, `config.manager`, `cache.inspector`, `decision.engine`, `api.inspector`, `task.decomposer`, `batch.processor`, `backup.engine`, `universal.clipboard`, `local.search`, `fact.checker`, `git.pilot`, `code.architect`, `audio.splitter`, and `waveform.generator`;
+- The 20 original deterministic P2 tools listed above, the 14 Group 1 tools, and the 18 Group 2 tools described in their tables (52 P2 tools in total);
 - Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
 - Seven `memory.*`/`knowledge.*` tools for persistent SQLite memory, heuristic search/update/cleaning, versioned snapshots, knowledge graphs, and local extraction;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, `memory`, `data`, `developer`, `artifacts`, and `hub`).
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, `memory`, `data`, `developer`, `artifacts`, `hub`, and `files`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -560,7 +587,7 @@ This provider is not installed by the main `npm install`, is Portuguese-only, an
 
 ## Licenses and compliance
 
-Original XZARVON application code is distributed under the MIT license in `LICENSE`.
+Original XZARVON application code is distributed under **GNU General Public License version 3 only** (`GPL-3.0-only`) in `LICENSE`.
 
 Third-party dependencies retain their own licenses:
 
@@ -570,7 +597,7 @@ Third-party dependencies retain their own licenses:
 - `typescript` 5.9.3 — Apache-2.0; see `THIRD_PARTY_NOTICES.md` and `licenses/typescript-Apache-2.0.txt`;
 - `pg` 8.23.1, `tsx` 4.23.18, and development-only `pg-mem` 3.0.14 / `@types/*` — MIT; see `THIRD_PARTY_NOTICES.md` and the corresponding files in `licenses/`.
 
-**The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
+**The original application code is GPL-3.0-only; third-party dependencies are not relicensed by XZARVON.** The combined distribution still contains GPL, LGPL, Apache-2.0, and MIT components, each with its own notices and obligations. GPL dependencies do not automatically relicense the original code, but combining or redistributing software can trigger copyleft and source-availability obligations that require review. The optional Vozz adapter is Apache-2.0 and is installed separately. If you need a strictly non-GPL or permissive-only redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
 XZARVON does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
 
@@ -604,5 +631,5 @@ licenses/     Third-party license texts
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
 - `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, arbitrary file access outside the trusted workspace, autonomous planning, and the complete autonomous XZARVON HUB remain pending. Workspace files and confined read-only Git log/diff are implemented within the limits above; the 34 P2 tools are otherwise bounded to supplied arguments. Physical backups, OS clipboard access, broader repository inspection, web fact-checking, general image decoding/full video metadata, persistent scheduling/webhook delivery, and generative decisions remain pending. Explicit `hub.workflow` and confirmed `hub.run` plans require review/authorization as described in [ROADMAP.md](ROADMAP.md).
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, arbitrary file access outside the trusted workspace, autonomous planning, and the complete autonomous XZARVON HUB remain pending. Workspace files and confined read-only Git log/diff are implemented within the limits above; the 52 P2 tools are otherwise bounded to supplied arguments or the confined workspace described above. Bounded workspace backup through `backup.physical` is implemented; OS clipboard access, broader repository inspection, web fact-checking, general image decoding/full video metadata, persistent scheduling/webhook delivery, and generative decisions remain pending. Explicit `hub.workflow` and confirmed `hub.run` plans require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

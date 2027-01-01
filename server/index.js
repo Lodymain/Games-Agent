@@ -14,8 +14,16 @@ import { resolveArtifactDownload } from "./artifact-manager.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_DIR = path.join(ROOT, "output");
-const PORT = Number(process.env.PORT) || 8000;
-const HOST = process.env.HOST || "0.0.0.0";
+export function getServerConfig(env = process.env) {
+  return {
+    port: Number(env.PORT) || 8000,
+    // Loopback is the safe default. Remote/preview exposure must be an explicit
+    // operator choice and is not a substitute for authentication.
+    host: env.HOST || "127.0.0.1",
+  };
+}
+
+const { port: PORT, host: HOST } = getServerConfig();
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_TEXT_LENGTH = 20000;
 

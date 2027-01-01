@@ -4,7 +4,7 @@
   "description": "XZARVON agent-ready audio, explicit 3D mesh, and pixel sprite studio with token-aware workflows.",
   "type": "module",
   "main": "server/index.js",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "engines": {
     "node": ">=20.19.0"
   },

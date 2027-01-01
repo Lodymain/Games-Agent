@@ -189,6 +189,19 @@ not transcription; schedule.engine calculates UTC cron occurrences but does not
 schedule tasks; webhook.manager signs/verifies supplied HMAC payloads but starts
 no listener or delivery; event.bus is in-memory and its direct mutations require
 confirmation; api.mock generates stubs without a server or external ref fetch.
+Group 2 adds exactly 18 deterministic tools: schema.convert, config.files,
+backup.physical, text.diff, jsonpath.query, table.ops, license.scanner,
+secret.scanner, tool.budget, policy.engine, audit.chain, run.replay,
+injection.scan, workspace.impact, result.handles, repo.map, loop.guard, and
+savings.report. Use policy.engine with action:"check" to explain restrictive
+plan blocks; use result.handles with action:"slice" for bounded result slicing.
+There are no separate policy.check or result.slice tools. Physical workspace
+writes and artifact persistence are dry-run by omission and require explicit
+confirmation; workspace confinement, sensitive-path, symlink, and HUB
+side-effect authorization checks remain mandatory. These tools do not perform
+network requests, execute supplied code, start schedulers/listeners, or add
+dependencies.
+
 No autonomous planner, recursive workflow, arbitrary file reads outside the
 workspace, [LOCAL] P3, [MODELO], [PESADO], or new dependency is activated. See
 ROADMAP.md for current statuses and ROADMAP-ANNEX.md for preserved historical

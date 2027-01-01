@@ -8,9 +8,11 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 
 ## Limites desta fase
 
+- O servidor HTTP escuta `127.0.0.1:8000` por omissão. `HOST=0.0.0.0` é um override explícito para preview/remoto e não acrescenta autenticação; exposição remota deve usar uma camada de autenticação/proxy revisada.
+
 - Apenas capacidades locais determinísticas foram adicionadas, sem modelo generativo e sem execução autónoma de código fornecido.
 - `DataForge` aceita JSON, JSONL/NDJSON, CSV/TSV, XML, um subconjunto de YAML e texto fornecido. Não processa PDF/DOCX/XLSX. XML bloqueia DOCTYPE/ENTITIES; YAML não suporta âncoras, tags ou escalares de bloco. A leitura opcional de ficheiros é feita apenas pelo adaptador de workspace confinado, com limites de tamanho e caminhos;
-- O workspace requer `XZARVON_WORKSPACE_DIR` num diretório confiado pelo operador. Sem essa configuração, as seis tools `files` devolvem um payload `disabled:true`. Travessias, caminhos sensíveis, symlinks que escapam e ficheiros fora dos limites são recusados; `file.watcher` é uma operação instantânea (one-shot), sem daemon;
+- O workspace requer `XZARVON_WORKSPACE_DIR` num diretório confiado pelo operador. Sem essa configuração, as seis tools `files` originais devolvem um payload `disabled:true`; os novos tools com acesso físico ao workspace aplicam o mesmo confinement. Travessias, caminhos sensíveis, symlinks que escapam e ficheiros fora dos limites são recusados; `file.watcher` é uma operação instantânea (one-shot), sem daemon;
 - `git.pilot` em modo workspace executa apenas `git log` e `git diff` somente leitura dentro de um `.git` convencional contido no workspace. Não pesquisa repositórios pais, não aceita pathspec magic nem gitdirs externos. O diff exclui caminhos sensíveis hidden/key (com contagem `sensitiveExcluded`) e usa um gitdir temporário com configuração mínima, impedindo que filtros clean/smudge, diff externo ou textconv definidos em `.git/config` sejam executados; os caminhos eliminados ou inexistentes são tratados dentro dos limites;
 - `hub.run` é um executor determinístico de planos explícitos, não um planeador autónomo. É dry-run por omissão e exige `confirm:true` para chamar tools; limita-se a 20 passos, reporta `called`/`avoided`, usa `hub.verify` e guarda relatórios compactos/opcionais através do ArtifactManager. Recursão e chamadas duplicadas exatas são evitadas;
 - Para execução confirmada, cada passo com efeitos colaterais exige `authorized:true`, `allowSideEffects:true` e uma entrada explícita em `allowTools`, fornecida pelo chamador e nunca inferida de `steps`. Gravações de relatórios/outputs também exigem os dois flags e são reportadas como bloqueadas quando faltam. `confirm:true` e as flags de autorização/allowlist são asserções do chamador, não comprovam aprovação humana; a aprovação humana deve ser obtida e registada pelo processo de revisão do chamador.
@@ -21,9 +23,9 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 - `db.postgres` exige `authorized:true` e `XZARVON_POSTGRES_URL` apenas em tempo de execução. Consultas são somente leitura por omissão; escritas exigem `allowWrite:true`. Não há integração PostgreSQL real validada; os testes usam `pg-mem`.
 - `code.rust_metrics` exige Rust/Cargo ou `XZARVON_RUST_BIN`. A cadeia de ferramentas não está disponível e a compilação Rust não está validada.
 - Tokens são estimativas por caracteres, não faturação. As heurísticas não fornecem modelos de embedding nem equivalência semântica garantida.
-- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem **107 ferramentas: 102 no dispatcher/CLI e cinco utilitários MCP** (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
-- A fase atual tem 34 tools P2 locais determinísticas (as 20 originais mais as 14 do Grupo 1 de 2), seis tools de workspace confinado e o executor explícito `hub.run`. Recebem argumentos JSON com schemas e limites de entrada/saída e estão disponíveis por dispatcher, MCP, HTTP e CLI. As tools de workspace só leem dentro de `XZARVON_WORKSPACE_DIR`; as tools do Grupo 1 não executam código fornecido, não faz rede, não iniciam daemons/listeners e não têm scheduler ou entrega persistente de webhooks.
-- Quando uma capability pedida já tinha implementação, não foi criado um alias duplicado. As implementações antigas continuam por compatibilidade; as capabilities parciais não completadas ficam identificadas abaixo. As 14 tools do Grupo 1 complementam implementações existentes e têm estados e limites próprios na tabela seguinte.
+- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem **125 ferramentas: 120 no dispatcher/CLI e cinco utilitários MCP** (`synthesize_speech`, `optimize_speech_text`, `list_voices`, `list_agent_tools` e `get_agent_prompt`).
+- A fase atual tem **52 tools P2 locais determinísticas** (as 20 originais, as 14 do Grupo 1 de 2 e as 18 do Grupo 2), seis tools originais de workspace confinado e o executor explícito `hub.run`. Recebem argumentos JSON com schemas e limites de entrada/saída e estão disponíveis por dispatcher, MCP, HTTP e CLI. As tools de workspace só leem dentro de `XZARVON_WORKSPACE_DIR`; as tools dos Grupos 1 e 2 não executam código fornecido, não fazem rede, não iniciam daemons/listeners e não têm scheduler ou entrega persistente de webhooks. As escritas físicas do Grupo 2 estão confinadas ao workspace/ArtifactManager e mantêm dry-run por omissão e confirmação explícita.
+- Quando uma capability pedida já tinha implementação, não foi criado um alias duplicado. As implementações antigas continuam por compatibilidade; as capabilities parciais não completadas ficam identificadas abaixo. As 14 tools do Grupo 1 e as 18 do Grupo 2 complementam implementações existentes e têm estados e limites próprios nas tabelas seguintes. `check` e `slice` são ações de `policy.engine` e `result.handles`, respetivamente; `policy.check` e `result.slice` não são tools adicionais.
 
 ## Nova fase P2 — 20 tools locais
 
@@ -72,6 +74,43 @@ Estas tools foram adicionadas nesta PR e estão registadas no dispatcher, MCP, H
 | `dependency.audit` | Parcial | Consistência estática de `package.json`/lock e advisories opcionalmente supplied; sem base CVE, install, execução de lifecycle scripts ou garantia de ausência de vulnerabilidades. |
 
 Limites globais novos incluem entrada JSON de 1.000.000 caracteres e saída de 100.000 caracteres no dispatcher P2, binários bounded a 8 MiB nos inspetores de mídia, e os limites específicos de cada tabela acima. Escritas continuam restritas ao workspace confinado/ArtifactManager; as tools deste grupo devolvem resultados em memória e não escrevem ficheiros.
+
+## Grupo 2 de 2 — 18 tools locais determinísticas
+
+Estas tools foram registadas no dispatcher, MCP, HTTP e CLI sem aliases adicionais. `policy.engine` expõe a ação `check`; `result.handles` expõe a ação `slice`. **Não** foram criados `policy.check` ou `result.slice` como tools separadas. As implementações são determinísticas e bounded; os subconjuntos e limites abaixo são parte do contrato, não capacidades ocultas.
+
+| Tool | Estado | Implementação e limites reais |
+| --- | --- | --- |
+| `schema.convert` | Implementado (subconjunto) | Converte data/schema supplied para JSON Schema, TypeScript ou SQL DDL bounded; texto gerado nunca é executado. |
+| `config.files` | Implementado | JSON confined no workspace para read/validate/merge/diff/write; escrita é dry-run por omissão e requer confirmação, com traversal, sensitive paths e symlinks bloqueados. |
+| `backup.physical` | Implementado (bounded) | Backup workspace→ArtifactManager com SHA-256 por ficheiro e manifest; create é dry-run por omissão, verify é somente leitura e scans incompletos não são válidos. |
+| `text.diff` | Implementado (subconjunto) | Diff de linhas e aplicação verificada de unified patch em memória; não lê/escreve ficheiros nem executa comandos. |
+| `jsonpath.query` | Parcial | Subconjunto documentado de properties, indexes, brackets e wildcards; sem filters, scripts, recursive descent ou references externas. |
+| `table.ops` | Implementado (bounded) | Join/group/pivot com aggregates fixos sobre rows supplied; sem expressões arbitrárias ou fontes externas. |
+| `license.scanner` | Parcial | Extrai metadados de license de package-lock supplied; sem path, rede, install, lifecycle scripts, advisories ou clearance legal. |
+| `secret.scanner` | Parcial | Regex + entropia com redaction e findings bounded; heurísticas podem ter falsos positivos/negativos. |
+| `tool.budget` | Implementado | Mede catálogo atual ou supplied e profiles `core`, `dev`, `dados`, `criativo`, `seguro`; não executa tools e tokens são estimativas, não faturação. |
+| `policy.engine` | Implementado (lexical) | Valida/check policies restritivas e explica blocos por passo; não executa planos nem concede autorização. |
+| `audit.chain` | Parcial | SHA-256 encadeado e eventos passados por `secret.scanner`; estado process-local, sem timestamp confiável ou log persistente. |
+| `run.replay` | Implementado | Record/compare/replay de planos explícitos `hub.run`, dry-run por omissão; recursão permanece bloqueada e side-effects exigem autorização independente. |
+| `injection.scan` | Parcial | Heurísticas bounded de injection/comandos inseguros; texto nunca é executado e falsos positivos/negativos são documentados. |
+| `workspace.impact` | Implementado (lexical) | Relata paths lidos/escritos, sensitive paths, side-effects e autorizações de um plano; não acede ao filesystem nem prova autorização. |
+| `result.handles` | Parcial | Store/slice/get/list/delete bounded process-local com resumo/handle e persistência opcional via ArtifactManager; isolamento por run bus. |
+| `repo.map` | Parcial | Mapa lexical supplied ou workspace confinado com budgets de tokens/ficheiros; sem execução de fonte ou rede. |
+| `loop.guard` | Parcial | Record/check/reset de chamadas exatas para repeat/max-call; sem deteção semântica, scheduler ou listener. |
+| `savings.report` | Implementado | Measure/report determinísticos de tokens supplied em JSON/Markdown; persistência opcional via ArtifactManager é dry-run por omissão. |
+
+Limites globais incluem entrada JSON de 1.000.000 caracteres e saída de 100.000 caracteres no dispatcher P2, além dos limites específicos de linhas, findings, caminhos, artifacts e estados. Escritas físicas usam apenas `XZARVON_WORKSPACE_DIR` e ArtifactManager (`XZARVON_ARTIFACT_DIR` ou `output/`); não afrouxam confinement, sensitive-path, symlink ou authorization checks. Não há activation de `[LOCAL] P3`, `[MODELO]` ou `[PESADO]`, rede, execução de código supplied, scheduler/listeners ou dependências novas.
+
+### Medições reais (2027-01-01)
+
+Foram executadas através do dispatcher, sem rede e sem escrita física:
+
+- `tool.budget {action:"measure",maxTokens:100000}` sobre o catálogo atual: **120 tools**, **50 returned**, **17.019 tokens estimados**, **82.981 restantes**, `withinBudget:true`, `truncated:true`.
+- `tool.budget {action:"profiles"}`: `core` 37 tools/5.887 tokens (limite 12.000); `dev` 29/3.478 (16.000); `dados` 27/2.965 (20.000); `criativo` 20/3.227 (24.000); `seguro` 39/6.130 (32.000).
+- `savings.report {action:"measure"}` com o conteúdo real de `package.json` (874 caracteres) antes e `text.optimize(...).plan.speechText` depois (791 caracteres): **219 tokens originais**, **198 otimizados**, **21 tokens poupados (10%)**.
+
+Estes números são medições determinísticas por caracteres, não faturação nem promessa de poupança para outro provider/modelo.
 
 ## 1. Tokens e contexto
 

@@ -175,7 +175,14 @@ export async function executeAgentTool(name, arguments_ = {}, context = {}) {
     return { payload: await executeWorkspaceTool(name, args), binary: null, mimeType: null };
   }
   if (typeof name === "string" && P2_TOOL_REGISTRY.some((tool) => tool.name === name)) {
-    return { payload: await executeP2Tool(name, args, context), binary: null, mimeType: null };
+    const toolContext = {
+      ...context,
+      listTools: typeof context.listTools === "function" ? context.listTools : () => listToolRegistry(),
+      executeTool: typeof context.executeTool === "function"
+        ? context.executeTool
+        : (toolName, toolArgs, toolContext) => executeAgentTool(toolName, toolArgs, toolContext),
+    };
+    return { payload: await executeP2Tool(name, args, toolContext), binary: null, mimeType: null };
   }
   if (typeof name === "string" && name.startsWith("web.")) {
     return { payload: await executeWebTool(name, args), binary: null, mimeType: null };
