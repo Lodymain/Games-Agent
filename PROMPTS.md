@@ -63,9 +63,9 @@ requested; return the artifact URL and frame metadata.
 ## Compact agent-tool discovery
 
 ```text
-Call GET /api/tools/prompt?category=3d, sprites, language, web, or code before
-using a tool. Use only the relevant tool names and return compact JSON. Do not
-repeat full schemas or send unrelated conversation context.
+Call GET /api/tools/prompt?category=3d, sprites, language, web, code, or context
+before using a tool. Use only the relevant tool names and return compact JSON.
+Do not repeat full schemas or send unrelated conversation context.
 ```
 
 ## Compact authorized web research
@@ -88,4 +88,17 @@ current review. These tools parse statically and never execute the source.
 Return compact diagnostics, stats, and symbols rather than repeating the full
 source. Review quality.warnings and do not treat parsing as a test or security
 audit. Python 3 is required only for the Python tool.
+```
+
+## Compact context and token optimization
+
+```text
+Use the context.* category for deterministic context compaction, line diffs,
+recall over caller-supplied fragments, tool ranking, JSON shrinking, token
+profiles, prompt compilation, budgets, deduplication, extractive summaries,
+and section management. Send only the required text or fragments.
+SemanticDiff is lexical, not model-based semantic equivalence. SmartSummarizer
+is extractive, not generative. Review quality.warnings before using output.
+These tools do not persist memory, access local files, execute code, or perform
+autonomous workflows. See ROADMAP.md for pending capabilities.
 ```

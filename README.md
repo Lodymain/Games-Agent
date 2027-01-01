@@ -1,8 +1,8 @@
 # VoiceForge
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, and provides static analysis tools for Python, JavaScript, and TypeScript. Video generation is not part of this project.
+VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, and includes deterministic context/token optimization tools. Video generation is not part of this project.
 
-The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration and web planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English.
+The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration, web and context planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English. See [ROADMAP.md](ROADMAP.md) for the complete requested capability list and its implementation status.
 
 ## Features
 
@@ -52,9 +52,16 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - Source is limited to 200,000 characters, filenames are reduced to logical basenames, and diagnostics/symbols are capped to avoid flooding the agent context;
 - These are static analysis tools, not arbitrary code execution, project builders, or security scanners.
 
+### Context and token tools
+
+- Fourteen `context.*` tools cover SmartContext, DiffAnswer, ContextRecall, ToolRouter, JSONShrink, TokenProfiler, PromptCompiler, ContextBudget, SemanticDiff, ResponseCompressor, PromptOptimizer, ContextDeduplicator, SmartSummarizer, and ContextManager;
+- These phase-one tools are deterministic and stateless; semantic similarity and summaries are explicitly heuristic/extractive, not generative AI or proof of meaning preservation;
+- They do not persist memory, access local files, execute code, or call external services; review `quality.warnings` before using compressed output;
+- The complete roadmap, including pending Rust, SQLite, PostgreSQL, database, multimedia, workflow, and HUB capabilities, is tracked in [ROADMAP.md](ROADMAP.md).
+
 ### Agent workflows
 
-- Twenty-five MCP tools covering audio, mesh, sprites, language, authorized web workflows, programming-language analysis, tool discovery, and compact agent prompts;
+- Thirty-nine MCP tools covering audio, mesh, sprites, language, authorized web workflows, programming-language analysis, context optimization, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -63,7 +70,7 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is only required for `code.python_ast`; JavaScript and TypeScript analysis use the bundled npm parser.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is only required for `code.python_ast`; JavaScript and TypeScript analysis use the bundled npm parser. Rust/Cargo and PostgreSQL are not required for the current context phase; their requested database/runtime integrations remain pending as documented in [ROADMAP.md](ROADMAP.md).
 
 ```bash
 npm install
@@ -115,13 +122,14 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, language, web, and code tools:
+List registered mesh, sprite, language, web, code, and context tools:
 
 ```bash
 node cli/tools.js tools
 node cli/tools.js tools --category sprites
 node cli/tools.js tools --category web
 node cli/tools.js tools --category code
+node cli/tools.js tools --category context
 node cli/tools.js prompt --category 3d
 ```
 
@@ -159,6 +167,12 @@ Analyze Python with the same compact JSON approach (Python 3 required):
 
 ```bash
 node cli/tools.js call code.python_ast '{"source":"def greet(name):\n    return name\n"}'
+```
+
+Compact a JSON value without executing it:
+
+```bash
+node cli/tools.js call context.json_shrink '{"value":{"empty":null,"keep":42},"removeEmpty":true}'
 ```
 
 For a multi-step login session, use the MCP or HTTP server so the in-memory session ID remains available between calls. `web.login` also accepts `url` for a one-shot CLI request. The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
@@ -315,6 +329,16 @@ curl -X POST http://localhost:8000/api/tools/call \
 
 Use `code.javascript_ast` for JavaScript/JSX and `code.python_ast` for Python 3. The response contains compact diagnostics, stats, symbols, token metrics, and quality warnings. Source code is parsed but never executed; these tools do not replace tests, type-checking, or a security review.
 
+Context tools use the same generic endpoint and never perform external actions:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"context.token_profiler","arguments":{"text":"Repeat this. Repeat this."}}'
+```
+
+See [ROADMAP.md](ROADMAP.md) for the full capability plan and the limits of each heuristic.
+
 ### Creative brief
 
 ```bash
@@ -352,7 +376,8 @@ The server exposes:
 - `text.optimize` and `text.quality`;
 - `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` for authorized compact web workflows;
 - `code.python_ast`, `code.javascript_ast`, and `code.typescript_ast` for static Python, JavaScript/JSX, and TypeScript/TSX analysis;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, and `code`).
+- Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, and `context`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -372,6 +397,8 @@ For creative tools, discover only the relevant category and return compact JSON 
 For web research, fetch once and return extracted text plus only the links/forms needed for the next action. The web tools remove non-content elements, collapse whitespace, deduplicate links, cap metadata, and mark truncation instead of silently losing content. `maxTokens` budgets extracted text; metadata is additional. Review the `quality.warnings` field before using the result in a project.
 
 For programming-language tools, send source only to the relevant static parser and return diagnostics plus a small symbol summary. Do not paste the full source back into the agent context unless a specific review requires it. The code tools cap symbols and diagnostics and explicitly report syntax review needs.
+
+For context tools, send only the text or supplied fragments needed for the current task. Return compact output plus `quality.warnings`; do not treat lexical similarity as semantic proof or an extractive summary as a generative summary. The full roadmap distinguishes implemented tools from pending capabilities.
 
 Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output. Compact context is a way to preserve useful detail with less noise, not a substitute for reviewing sources.
 
@@ -414,11 +441,12 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, authorized web tools, static code analyzers, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, authorized web tools, static code analyzers, context tools, planning, and shared tools
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
 recipes/      Compact explicit mesh and sprite inputs
-.claude/      Claude Code skills for narration, mesh, sprites, web research, and code analysis
+.claude/      Claude Code skills for narration, mesh, sprites, web research, code analysis, and context optimization
+ROADMAP.md    Complete requested capability list and implementation status
 public files  index.html, styles.css, script.js, creative.js, and favicon.svg
 tests/        Node test runner tests
 licenses/     Third-party license texts
@@ -434,4 +462,6 @@ licenses/     Third-party license texts
 - Web tools support HTTP(S) and server-rendered forms, not a full JavaScript browser. JavaScript-only pages, CAPTCHA, and 2FA require a separate reviewed integration and user completion.
 - Web sessions are in memory only; closing a session does not log out the remote site. Keep session IDs private and use a trusted local/server deployment.
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
+- Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
+- Rust/Cargo, PostgreSQL, persistent memory, general code execution, autonomous browser control, local-file tools, workflows, and the complete XZARVON HUB remain pending in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

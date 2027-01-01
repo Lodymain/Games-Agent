@@ -28,6 +28,7 @@ const STATIC_FILES = new Map([
   ["/README.md", { file: "README.md", type: "text/markdown; charset=utf-8" }],
   ["/LICENSE", { file: "LICENSE", type: "text/plain; charset=utf-8" }],
   ["/PROMPTS.md", { file: "PROMPTS.md", type: "text/markdown; charset=utf-8" }],
+  ["/ROADMAP.md", { file: "ROADMAP.md", type: "text/markdown; charset=utf-8" }],
   ["/LICENSE_POLICY.md", { file: "LICENSE_POLICY.md", type: "text/markdown; charset=utf-8" }],
   [
     "/THIRD_PARTY_NOTICES.md",
