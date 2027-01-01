@@ -64,4 +64,28 @@ export const CODE_TOOL_REGISTRY = [
       required: ["source"],
     },
   },
+  {
+    name: "code.metrics",
+    category: "code",
+    description: "CodeMetrics: report lexical lines, functions, imports, heuristic complexity, duplication, and quality warnings without executing source.",
+    inputSchema: {
+      type: "object",
+      properties: { ...sourceProperties, language: { type: "string", enum: ["python", "javascript", "typescript", "rust"] } },
+      required: ["source"],
+    },
+  },
+  {
+    name: "code.dependencies",
+    category: "code",
+    description: "DependencyMapper: map static imports/requires/uses between supplied logical source files; no filesystem access or execution.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: sourceProperties.source,
+        filename: sourceProperties.filename,
+        language: { type: "string" },
+        files: { type: "array", minItems: 1, maxItems: 100, items: { type: "object", properties: { name: { type: "string" }, source: sourceProperties.source, language: { type: "string" } }, required: ["source"] } },
+      },
+    },
+  },
 ];

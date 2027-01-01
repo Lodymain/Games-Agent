@@ -1,206 +1,195 @@
-# XZARVON master roadmap and implementation status
+# XZARVON — roadmap canónico em português
 
-This document records the complete requested roadmap without treating planned capabilities as finished. The current implementation is phased. “Implemented” means the named tool exists through the shared HTTP/MCP/CLI registry. “Partial” means related functionality exists but does not provide the full requested capability.
+Escopo desta fase: **`[LOCAL] P1/P2`**. `[LOCAL] P3`, `[MODELO]` e `[PESADO]` não foram ativados. Não foram adicionadas dependências.
 
-## Runtime and safety decisions for this phase
+**Implementado** = ferramenta local disponível e testada. **Parcial** = existe capacidade relacionada, mas falta parte do pedido. **Pendente** = não foi implementada nesta fase.
 
-- The existing Node.js application and its TypeScript compiler API are used for JavaScript/TypeScript static parsing. The PostgreSQL adapter is also implemented in TypeScript with `pg` and `tsx`, and passes `tsc --noEmit` plus `pg-mem` tests.
-- Python 3 is used by the isolated static Python AST helper, the in-memory SQLite bridge, and the persistent memory bridge. Submitted Python source for AST analysis is not executed; `db.sqlite` SQL runs only against `:memory:` with file/extension escape operations blocked.
-- Phase-two memory and knowledge tools use a separate SQLite file, defaulting to `output/xzarvon/memory.sqlite`; the trusted runtime can override it with `XZARVON_MEMORY_DB`. Tool arguments cannot supply database paths or connection strings. This persistence is separate from the isolated `db.sqlite` adapter.
-- Memory search and knowledge extraction are deterministic local heuristics. They do not call an embedding model, generative model, or network service; extraction accepts supplied text/HTML rather than fetching URLs itself.
-- A dependency-free Rust crate and `code.rust_metrics` adapter have been added. Cargo is not installed in this environment and the official download host is unreachable, so Rust compilation remains unverified until Cargo or `XZARVON_RUST_BIN` is available.
-- PostgreSQL requires `authorized:true` and runtime-only `XZARVON_POSTGRES_URL`; no connection string is accepted in tool arguments. Queries are read-only by default and writes require explicit `allowWrite:true`.
-- No general CodeRunner, autonomous browser control, local-file search, scheduler, webhook executor, or arbitrary code-generation tool is activated by this phase.
-- Context tools are deterministic, stateless heuristics. They do not call a generative model, provide embeddings, or prove semantic equivalence.
-- Token values are character-based estimates, not provider billing measurements.
+Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNEX.md](ROADMAP-ANNEX.md). Este documento mostra o estado atual; o anexo é histórico.
 
-Legend: **Implemented** = available and tested; **Partial** = related functionality exists but is not the complete requested feature; **Pending** = not implemented in this phase.
+## Limites desta fase
 
-## 1. Token optimization and context management
+- Apenas capacidades locais determinísticas foram adicionadas, sem modelo generativo e sem execução autónoma de código fornecido.
+- `DataForge` aceita JSON, JSONL/NDJSON, CSV/TSV, XML, um subconjunto de YAML e texto fornecido. Não lê ficheiros arbitrários nem processa PDF/DOCX/XLSX. XML bloqueia DOCTYPE/ENTITIES; YAML não suporta âncoras, tags ou escalares de bloco.
+- `ResponseValidator` usa um subconjunto limitado de JSON Schema e regex conservadores. Não é um validador completo nem uma verificação semântica por modelo.
+- `CodeMetrics` e `DependencyMapper` fazem análise estática lexical. Código fornecido nunca é executado. `tool.make` apenas gera modelos para revisão, sem escrever ou executar ficheiros.
+- `ArtifactManager` usa `output/` por omissão ou `XZARVON_ARTIFACT_DIR`. IDs, versões, metadados, descarregamentos e limpeza são locais; não há encriptação, autenticação multi-inquilino ou armazenamento remoto.
+- A memória persistente usa SQLite em `output/xzarvon/memory.sqlite` por omissão, com a variável `XZARVON_MEMORY_DB`. Continua sem encriptação, autenticação multi-inquilino, modelos de embedding ou extração generativa.
+- `db.postgres` exige `authorized:true` e `XZARVON_POSTGRES_URL` apenas em tempo de execução. Consultas são somente leitura por omissão; escritas exigem `allowWrite:true`. Não há integração PostgreSQL real validada; os testes usam `pg-mem`.
+- `code.rust_metrics` exige Rust/Cargo ou `XZARVON_RUST_BIN`. A cadeia de ferramentas não está disponível e a compilação Rust não está validada.
+- Tokens são estimativas por caracteres, não faturação. As heurísticas não fornecem modelos de embedding nem equivalência semântica garantida.
+- HTTP, MCP e CLI partilham o dispatcher. O registro MCP tem 66 ferramentas.
 
-| Requested capability | Current status | Implementation / limitation |
+## 1. Tokens e contexto
+
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| SmartContext | Implemented | `context.smart_context`; extractive importance heuristics with review warnings. |
-| DiffAnswer | Implemented | `context.diff_answer`; line-based changed hunks, capped for large documents. |
-| ContextRecall | Partial | `context.recall` searches fragments supplied by the caller; `memory.search` adds persistent heuristic search, but neither provides embeddings. |
-| ToolRouter | Partial | `context.tool_router` ranks supplied descriptions and never executes the selected tool. |
-| JSONShrink | Implemented | `context.json_shrink`; optional empty-value removal and key sorting. |
-| TokenProfiler | Implemented | `context.token_profiler`; estimates and heuristic redundancy suggestions. |
-| PromptCompiler | Implemented | `context.prompt_compiler`; reusable sections and scalar `{{variable}}` substitution. |
-| ContextBudget | Implemented | `context.context_budget`; deterministic allocation with truncation warnings. |
-| SemanticDiff | Partial | `context.semantic_diff`; lexical similarity is explicitly not model-based semantic equivalence. |
-| ResponseCompressor | Implemented | `context.response_compressor`; extractive compression with information-loss warnings. |
-| PromptOptimizer | Implemented | `context.prompt_optimizer`; conservative filler/duplicate removal and suggestions. |
-| ContextDeduplicator | Implemented | `context.deduplicator`; exact sentence or normalized JSON-item deduplication. |
-| SmartSummarizer | Partial | `context.summarizer`; extractive summary only, not generative summarization. |
-| ContextManager | Implemented | `context.manager`; priority-ordered, budgeted named sections. |
+| SmartContext | Implementado | `context.smart_context` |
+| DiffAnswer | Implementado | `context.diff_answer` |
+| ContextRecall | Parcial | `context.recall` e `memory.search`; sem modelos de embedding |
+| ToolRouter | Parcial | `context.tool_router` e `hub.route`; apenas classificação |
+| JSONShrink | Implementado | `context.json_shrink` |
+| TokenProfiler | Implementado | `context.token_profiler` |
+| PromptCompiler | Implementado | `context.prompt_compiler` |
+| ContextBudget | Implementado | `context.context_budget` |
+| SemanticDiff | Parcial | `context.semantic_diff`; similaridade lexical |
+| ResponseCompressor | Implementado | `context.response_compressor`; compressão extrativa |
+| PromptOptimizer | Implementado | `context.prompt_optimizer` |
+| ContextDeduplicator | Implementado | `context.deduplicator` |
+| SmartSummarizer | Parcial | `context.summarizer`; resumo extrativo |
+| ContextManager | Implementado | `context.manager` |
 
-## 2. Memory and knowledge management
+## 2. Memória e conhecimento
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| MemoryVault | Implemented | `memory.vault` persists memories in SQLite with deduplication, compact list results, deletion, and optional namespace scoping. Encryption and identity-based access control remain pending; opaque IDs are not an authorization system. |
-| KnowledgeGraph | Implemented | `knowledge.graph` stores entities/relations, upserts graphs, queries neighborhoods/search, and deletes entities. Extraction is heuristic, not model-based knowledge inference. |
-| KnowledgeExtractor | Implemented | `knowledge.extract` extracts supplied documents, conversations, and HTML without network requests. It is not a general PDF/DOCX parser or generative extractor. |
-| MemorySearch | Implemented | `memory.search` searches persistent memories with local keyword, synonym, and vector-like heuristic scoring; no external embedding model is used. |
-| MemoryUpdater | Implemented | `memory.update` updates text/metadata, merges metadata, and guards against exact duplicates. |
-| MemoryCleaner | Implemented | `memory.clean` reports duplicate, old, archived, and non-positive-importance candidates; deletion requires `apply:true` and `confirmed:true`. Automatic retention policies remain pending. |
-| StateSnapshot | Implemented | `memory.snapshot` saves versioned JSON task state, retrieves latest/historical versions, lists, and deletes snapshots. Automatic workflow checkpointing remains pending. |
+| MemoryVault | Implementado | `memory.vault`; sem encriptação ou multi-tenancy autenticado |
+| KnowledgeGraph | Implementado | `knowledge.graph`; extração por heurísticas |
+| KnowledgeExtractor | Implementado | `knowledge.extract`; texto/HTML fornecido, sem rede |
+| MemorySearch | Implementado | `memory.search`; pesquisa local, sem embedding externo |
+| MemoryUpdater | Implementado | `memory.update` |
+| MemoryCleaner | Implementado | `memory.clean`; remoção confirmada |
+| StateSnapshot | Implementado | `memory.snapshot`; pontos de verificação automáticos pendentes |
 
-Phase-two core tools are implemented and tested. Vault encryption, authenticated multi-tenant access control, generative extraction, real PostgreSQL-backed memory storage, and automatic retention/workflow policies are not claimed as complete.
+Não há armazenamento PostgreSQL real para a memória nem políticas automáticas de retenção.
 
-## 3. AI superpowers and external capabilities
+## 3. Capacidades de IA e externas
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| WebPilot | Partial | Authorized `web.*` HTTP(S) navigation/form tools exist; no full JavaScript browser or autonomous control. |
-| BrowserExtract | Partial | `web.extract` extracts server-rendered content; no JavaScript-only rendering. |
-| DocMaster | Pending | PDF/DOCX/XLSX reading, creation, conversion, and editing are not implemented. |
-| AudioMind | Pending | Transcription, language identification, and conversation summaries are not implemented; local TTS is separate. |
-| VisionExtract | Pending | OCR and structured image extraction are not implemented. |
-| CodeRunner | Pending | Existing `code.*` tools parse statically only; they do not execute submitted source. |
-| APIForge | Pending | Dynamic API-to-tool generation and execution are not implemented. |
-| UniversalPreview | Pending | Compact previews for all requested file types are not implemented. |
-| MultiFormatReader | Pending | Automatic format detection and readers are not implemented. |
-| UniversalConverter | Pending | General file conversion is not implemented. |
-| LocalSearch | Pending | Indexed local-content search is not implemented. |
-| FileSearch | Pending | Multi-file content search is not implemented. |
-| CapabilityDiscovery | Partial | `list_agent_tools` and `get_agent_prompt` discover registered tools; dynamic tool generation is not implemented. |
+| WebPilot | Parcial | `web.*`; HTTP(S) autorizado, sem navegador autónomo |
+| BrowserExtract | Parcial | `web.extract`; apenas conteúdo renderizado pelo servidor |
+| DocMaster | Pendente | PDF/DOCX/XLSX não suportados |
+| AudioMind | Pendente | Transcrição e identificação de língua não suportadas |
+| VisionExtract | Pendente | OCR e extração de imagens não estão disponíveis |
+| CodeRunner | Pendente | Código fornecido não é executado |
+| APIForge | Pendente | Geração/execução dinâmica de API não suportada |
+| UniversalPreview | Parcial | Pré-visualizações limitadas de dados fornecidos |
+| MultiFormatReader | Parcial | Formatos do DataForge; não lê ficheiros arbitrários |
+| UniversalConverter | Parcial | Conversões limitadas aos formatos do DataForge |
+| LocalSearch | Pendente | Pesquisa indexada local não suportada |
+| FileSearch | Pendente | Pesquisa em vários ficheiros não suportada |
+| CapabilityDiscovery | Implementado (registro local) | `hub.discover`, `list_agent_tools`, `get_agent_prompt` |
 
-## 4. Workflow and automation
+## 4. Fluxos de trabalho e automação
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| WorkflowEngine | Pending | Multi-tool workflows are not orchestrated automatically. |
-| TaskDecomposer | Pending | Dependency-aware task decomposition is not implemented. |
-| ScheduleEngine | Pending | Scheduled tasks are not implemented. |
-| WebhookManager | Pending | Webhook creation and delivery are not implemented. |
-| EventBus | Pending | Inter-tool event communication is not implemented. |
-| BatchProcessor | Pending | Large batch-file processing is not implemented. |
-| ToolMaker | Pending | AI-described module/schema/test generation is not implemented. |
-| ToolBenchmark | Pending | Speed, memory, and performance benchmarking is not implemented. |
-| ResultVerifier | Pending | Automatic verification of tool outputs is not implemented. |
-| ArtifactManager | Pending | Internal artifact saving exists, but central IDs, versions, metadata, downloads, and cleanup are not a general manager. |
+| WorkflowEngine | Parcial | `hub.workflow`; passos explícitos, sem autonomia nem recursão |
+| TaskDecomposer | Pendente | Decomposição de tarefas não suportada |
+| ScheduleEngine | Pendente | Tarefas agendadas não suportadas |
+| WebhookManager | Pendente | Webhooks não suportados |
+| EventBus | Pendente | Eventos entre ferramentas não suportados |
+| BatchProcessor | Pendente | Processamento autónomo de lotes não suportado |
+| ToolMaker | Parcial | `tool.make`; apenas modelos para revisão |
+| ToolBenchmark | Implementado (local) | `tool.benchmark`; duração e memória locais |
+| ResultVerifier | Parcial | `hub.verify`; subconjunto de esquema e igualdade profunda |
+| ArtifactManager | Implementado (local) | `artifact.save/list/get/delete/clean` |
 
-## 5. Programming and developer tools
+### Os dez passos do HUB
 
-| Requested capability | Current status | Implementation / limitation |
+| Passo | Estado atual |
+| --- | --- |
+| Receber objetivo | Parcial — objetivo fornecido |
+| Identificar ferramentas | Parcial — descoberta e classificação lexical |
+| Selecionar ferramentas | Parcial — recomendação deve ser revista |
+| Organizar sequência | Parcial — passos fornecidos, sem planeador autónomo |
+| Executar operações | Implementado para fluxos explícitos permitidos |
+| Verificar resultados | Parcial — esquema limitado e valor esperado |
+| Retornar resultados relevantes | Parcial — resumos e referências de artefactos |
+| Guardar ficheiros centralmente | Parcial — ArtifactManager existe; o fluxo não guarda automaticamente |
+| Evitar chamadas desnecessárias | Parcial — descoberta/classificação/lista permitida |
+| Controlar tokens | Parcial — resultados compactos e `maxTokens` |
+
+O HUB continua **parcial**, não é um orquestrador autónomo completo.
+
+## 5. Programação e ferramentas de desenvolvimento
+
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| GitPilot | Pending | Repository/commits/change analysis is not implemented as a tool. |
-| ErrorDoctor | Pending | Error-cause and fix analysis is not implemented. |
-| DependencyMapper | Pending | Project dependency mapping is not implemented; static symbol counts are separate. |
-| TestGenerator | Pending | Unit-test generation is not implemented. |
-| CodeArchitect | Pending | Project architecture mapping is not implemented. |
-| QueryOptimizer | Pending | SQL analysis and optimization suggestions are not implemented. |
-| APIInspector | Pending | OpenAPI endpoint/parameter/response inspection is not implemented. |
-| CodeMetrics | Partial | Static parsers and the Rust metrics core report basic counts; complexity, duplication, and quality metrics are not complete. Rust compilation requires Cargo or `XZARVON_RUST_BIN`. |
-| RegexGenius | Pending | Regex creation, testing, and explanation are not implemented. |
-| DiagramForge | Pending | Mermaid/flowchart generation is not implemented. |
-| SchemaInfer | Pending | Unknown-file schema inference is not implemented. |
-| ResponseValidator | Pending | General schema/format/rule response validation is not implemented. |
+| GitPilot | Pendente | Análise de repositório não suportada |
+| ErrorDoctor | Pendente | Diagnóstico de erros não suportado |
+| DependencyMapper | Parcial | `code.dependencies`; importações estáticas de fontes fornecidos |
+| TestGenerator | Parcial | `tool.make`; apenas modelos de teste |
+| CodeArchitect | Pendente | Mapeamento de arquitetura não suportado |
+| QueryOptimizer | Pendente | Otimização SQL não suportada |
+| APIInspector | Pendente | Inspeção OpenAPI não suportada |
+| CodeMetrics | Parcial | `code.metrics`; métricas lexicais e heurísticas |
+| RegexGenius | Pendente | Criação/explicação de regex não suportada |
+| DiagramForge | Pendente | Mermaid/flowchart não disponível |
+| SchemaInfer | Parcial | `schema.infer`; inferência de dados/formatos fornecidos |
+| ResponseValidator | Parcial | `response.validate`; subconjunto de esquema |
 
-## 6. Data processing and database tools
+## 6. Dados e bases de dados
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| DataForge | Pending | CSV/JSON/XML/YAML transformation is not implemented. |
-| DataDeduplicator | Pending | Large-record deduplication is not implemented; context deduplication is a separate small-text utility. |
-| SQLiteManager | Partial | `db.sqlite` implements isolated in-memory create/insert/query operations through Python. The separate `memory.vault` bridge provides file-backed persistent memory; general file-backed database administration, backups, and a full SQLite manager remain pending. |
-| PostgreSQLManager | Partial | `db.postgres` implements authorized TypeScript/`pg` queries with runtime-only configuration and read-only defaults. A live external server was not available for integration testing; `pg-mem` tests cover the adapter. |
-| ConfigManager | Pending | Project configuration management is not implemented. |
-| CacheInspector | Pending | A general cache inspector is not implemented; the audio cache is internal. |
-| BackupEngine | Pending | Backup creation and verification are not implemented. |
-| UniversalClipboard | Pending | Searchable smart clipboard/history is not implemented. |
+| DataForge | Parcial | `data.forge`; formatos limitados e subconjunto YAML |
+| DataDeduplicator | Parcial | Deduplicação exata em contexto; registos grandes pendentes |
+| SQLiteManager | Parcial | `db.sqlite` em memória isolada; administração de ficheiros pendente |
+| PostgreSQLManager | Parcial | `db.postgres`; URL em tempo de execução e leitura por omissão |
+| ConfigManager | Pendente | Gestão de configuração não suportada |
+| CacheInspector | Pendente | Inspeção geral de cache não suportada |
+| BackupEngine | Pendente | Cópias de segurança não suportadas |
+| UniversalClipboard | Pendente | Área de transferência pesquisável não suportada |
 
-## 7. Multimedia and audio tools
+## 7. Multimédia e áudio
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| AutoSubtitle | Pending | Audio transcription to SRT/VTT is not implemented. |
-| AudioCleaner | Pending | Noise reduction is not implemented. |
-| AudioSplitter | Pending | Audio segmentation is not implemented. |
-| WaveformGenerator | Pending | Visual waveform generation is not implemented. |
-| VideoFrames | Pending | Video frame extraction is not implemented. |
-| VideoMetadata | Pending | Video metadata reading is not implemented. |
-| ImageUpscaler | Pending | Image resolution enhancement is not implemented. |
-| ImageDiff | Pending | Image comparison is not implemented. |
-| BackgroundRemover | Pending | Background removal is not implemented. |
-| QRForge | Pending | QR code creation/reading is not implemented. |
-| FontInspector | Pending | Font feature inspection is not implemented. |
-| ColorLab | Pending | Palette extraction and accessible color combinations are not implemented. |
-| Screenshot2Code | Pending | Screenshot-to-frontend conversion is not implemented. |
+| AutoSubtitle | Pendente | Transcrição para SRT/VTT não suportada |
+| AudioCleaner | Pendente | Redução de ruído não suportada |
+| AudioSplitter | Pendente | Segmentação de áudio não suportada |
+| WaveformGenerator | Pendente | Forma de onda visual não suportada |
+| VideoFrames | Pendente | Extração de fotogramas não suportada |
+| VideoMetadata | Pendente | Metadados de vídeo não suportados |
+| ImageUpscaler | Pendente | Melhoria de resolução não suportada |
+| ImageDiff | Pendente | Comparação de imagens não suportada |
+| BackgroundRemover | Pendente | Remoção de fundo não suportada |
+| QRForge | Pendente | Códigos QR não suportados |
+| FontInspector | Pendente | Inspeção de fontes não suportada |
+| ColorLab | Pendente | Paletas e cores acessíveis não suportadas |
+| Screenshot2Code | Pendente | Conversão de captura de ecrã para interface não suportada |
 
-## 8. 3D, sprites, and creative tools
+## 8. 3D, sprites e ferramentas criativas
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| SpriteAnimator | Partial | Sprite sheets exist; animation timeline and GIF export are not implemented. |
-| MeshDoctor | Partial | Basic mesh stats exist; normals, full geometry validation, and repair are not implemented. |
+| SpriteAnimator | Parcial | folhas de sprites; linha temporal/GIF pendentes |
+| MeshDoctor | Parcial | estatísticas básicas de malla; normais/validação/reparação pendentes |
 
-## 9. Web and information tools
+## 9. Web e informação
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| FactChecker | Pending | Evidence gathering and contradiction checking are not implemented. |
-| BrowserExtract | Partial | See section 3; server-rendered extraction only. |
-| WebPilot | Partial | See section 3; authorized HTTP(S) tools only. |
-| APIInspector | Pending | See section 5. |
+| FactChecker | Pendente | Evidências e contradições não suportadas |
+| BrowserExtract | Parcial | Ver secção 3 |
+| WebPilot | Parcial | Ver secção 3 |
+| APIInspector | Pendente | Ver secção 5 |
 
-## 10. Intelligence and decision tools
+## 10. Inteligência e decisão
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| DecisionEngine | Pending | Structured alternative/criteria/risk decision support is not implemented. |
-| FactChecker | Pending | See section 9. |
-| KnowledgeGraph | Pending | See section 2. |
-| SmartSummarizer | Partial | See section 1; extractive only. |
-| TaskDecomposer | Pending | See section 4. |
-| SemanticDiff | Partial | See section 1; lexical heuristic only. |
+| DecisionEngine | Pendente | Apoio a decisões não suportado |
+| FactChecker | Pendente | Ver secção 9 |
+| KnowledgeGraph | Implementado | Ver secção 2 |
+| SmartSummarizer | Parcial | Ver secção 1 |
+| TaskDecomposer | Pendente | Ver secção 4 |
+| SemanticDiff | Parcial | Ver secção 1 |
 
-## 11. File and artifact management
+## 11. Ficheiros e artefactos
 
-| Requested capability | Current status | Implementation / limitation |
+| Capacidade | Estado | Referência |
 | --- | --- | --- |
-| ArtifactManager | Pending | See section 4. |
-| FileWatcher | Pending | Directory change detection is not implemented. |
-| FileSearch | Pending | See section 3. |
-| UniversalPreview | Pending | See section 3. |
-| MultiFormatReader | Pending | See section 3. |
-| UniversalConverter | Pending | See section 3. |
+| ArtifactManager | Implementado (local) | Ver secção 4 |
+| FileWatcher | Pendente | Detecção de alterações não suportada |
+| FileSearch | Pendente | Ver secção 3 |
+| UniversalPreview | Parcial | Apenas dados fornecidos limitados |
+| MultiFormatReader | Parcial | Apenas formatos suportados |
+| UniversalConverter | Parcial | Apenas conversões do DataForge |
 
-## 12. XZARVON HUB — central tool system
+## 12. Objetivo final
 
-**Pending as a complete orchestrator.** The current registry, discovery prompts, generic HTTP/MCP dispatch, and CLI provide a foundation, but the requested ten-step hub is not complete:
+A plataforma universal, com menos desperdício de tokens, menos chamadas, automação, ferramentas externas, ficheiros multi-formato, fluxos completos, MCP e integração com agentes/modelos, **continua incompleta**. `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, modelos generativos, execução de código fornecido, navegador autónomo, ferramentas arbitrárias de ficheiros, agendador/webhooks e integrações pesadas ficam pendentes.
 
-1. Receive an agent objective.
-2. Identify required tools.
-3. Select appropriate tools.
-4. Organize an execution sequence.
-5. Execute operations.
-6. Verify results.
-7. Return only relevant results.
-8. Save produced files through a central artifact manager.
-9. Avoid unnecessary calls.
-10. Control token consumption.
-
-No autonomous sequence execution is enabled by the context or memory phases. Tool routing only ranks supplied descriptions and returns `executed: false`; memory snapshots do not automatically resume workflows.
-
-## 13. Final objective
-
-The requested objective remains a universal, extensible AI tool platform with:
-
-- expanded AI capabilities;
-- lower token waste without losing extraction or project quality;
-- fewer unnecessary calls;
-- automation of complex tasks;
-- access to external tools;
-- multi-format file processing;
-- better agent efficiency;
-- complete workflows;
-- MCP access;
-- integration with different agents and models;
-- an extensible tool ecosystem.
-
-**XZARVON — MORE CAPABILITIES. LESS TOKEN WASTE. MORE POWER FOR AI.**
-
-The roadmap is a delivery plan, not a claim that every capability is already implemented.
+**XZARVON — MAIS CAPACIDADES. MENOS DESPERDÍCIO DE TOKENS. MAIS POTÊNCIA PARA IA.**

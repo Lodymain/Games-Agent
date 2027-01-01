@@ -89,7 +89,7 @@ test("code tools report invalid syntax and enforce source limits", async () => {
 
 test("code tools are discoverable and executable through MCP", async () => {
   const list = await handleMcpMessage({ jsonrpc: "2.0", id: 101, method: "tools/list" });
-  assert.equal(list.result.tools.length, 49);
+  assert.equal(list.result.tools.length, 66);
   assert.ok(list.result.tools.some((tool) => tool.name === "code.python_ast"));
   assert.ok(list.result.tools.some((tool) => tool.name === "code.javascript_ast"));
   assert.ok(list.result.tools.some((tool) => tool.name === "code.typescript_ast"));
@@ -100,7 +100,7 @@ test("code tools are discoverable and executable through MCP", async () => {
     method: "tools/call",
     params: { name: "list_agent_tools", arguments: { category: "code" } },
   });
-  assert.equal(discovery.result.structuredContent.tools.length, 4);
+  assert.equal(discovery.result.structuredContent.tools.length, 6);
 
   const response = await handleMcpMessage({
     jsonrpc: "2.0",

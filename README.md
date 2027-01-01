@@ -64,7 +64,7 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - Fourteen `context.*` tools cover SmartContext, DiffAnswer, ContextRecall, ToolRouter, JSONShrink, TokenProfiler, PromptCompiler, ContextBudget, SemanticDiff, ResponseCompressor, PromptOptimizer, ContextDeduplicator, SmartSummarizer, and ContextManager;
 - These phase-one tools are deterministic and stateless; semantic similarity and summaries are explicitly heuristic/extractive, not generative AI or proof of meaning preservation;
 - The context tools themselves do not persist memory, access local files, execute code, or call external services; review `quality.warnings` before using compressed output;
-- The complete roadmap, including pending external capabilities, multimedia, workflow, and HUB capabilities, is tracked in [ROADMAP.md](ROADMAP.md).
+- The current Portuguese roadmap and its preserved historical requirements are tracked in [ROADMAP.md](ROADMAP.md) and [ROADMAP-ANNEX.md](ROADMAP-ANNEX.md).
 
 ### Persistent memory and knowledge tools
 
@@ -75,9 +75,18 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - The default database is `output/xzarvon/memory.sqlite`; set `XZARVON_MEMORY_DB` in the trusted server environment to choose another location. Tool arguments cannot provide paths or connection strings;
 - These tools do not provide encryption, authenticated multi-tenant access control, generative extraction, automatic retention policies, or real PostgreSQL-backed memory storage. See [ROADMAP.md](ROADMAP.md) for the remaining limits.
 
+### Local P1/P2 data, developer, artifact, and HUB tools
+
+- `data.forge` and `data.detect` provide bounded conversion/detection for supplied JSON, JSONL/NDJSON, CSV/TSV, XML, a YAML subset, and text; arbitrary file reading and full YAML are not included;
+- `response.validate` and `schema.infer` provide a bounded JSON Schema subset and deterministic structure inference, not generative or complete JSON Schema validation;
+- `code.metrics` and `code.dependencies` add lexical metrics and static import/require/use mapping without executing source or reading project files;
+- `artifact.save`, `artifact.list`, `artifact.get`, `artifact.delete`, and `artifact.clean` provide local IDs, versions, metadata, registered downloads, and confirmed cleanup through `XZARVON_ARTIFACT_DIR` or `output/`;
+- `hub.discover`, `hub.route`, `hub.workflow`, `hub.verify`, `tool.make`, and `tool.benchmark` provide explicit discovery, ranking, sequential workflows, result checks, reviewable templates, and local benchmarks. They do not provide autonomous planning, recursive workflows, or automatic artifact saving;
+- `[LOCAL] P3`, `[MODELO]`, `[PESADO]`, generative capabilities, heavyweight integrations, and new dependencies remain pending. See [ROADMAP.md](ROADMAP.md) for exact statuses and limitations.
+
 ### Agent workflows
 
-- Forty-nine MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, tool discovery, and compact agent prompts;
+- Sixty-six MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, local data/developer/artifact/HUB tools, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -424,11 +433,12 @@ The server exposes:
 - `sprite.create`, `sprite.operations`, and `sprite.sheet`;
 - `text.optimize` and `text.quality`;
 - `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` for authorized compact web workflows;
-- `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, and `code.rust_metrics` for static Python, JavaScript/JSX, TypeScript/TSX, and Rust source analysis;
+- `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, `code.rust_metrics`, `code.metrics`, and `code.dependencies` for static source analysis and lexical/dependency metrics;
 - `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
+- `data.forge`/`data.detect`, `response.validate`/`schema.infer`, `artifact.*`, and `hub.*`/`tool.*` for the local P1/P2 capabilities described above;
 - Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
 - Seven `memory.*`/`knowledge.*` tools for persistent SQLite memory, heuristic search/update/cleaning, versioned snapshots, knowledge graphs, and local extraction;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, and `memory`).
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, `memory`, `data`, `developer`, `artifacts`, and `hub`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -493,14 +503,15 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, web/code/context/database/memory adapters, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, web/code/context/database/memory/data/developer/artifact/HUB adapters, planning, and shared tools
 rust/         Dependency-free Rust static metrics core and Cargo configuration
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
 tsconfig.json TypeScript adapter type-checking configuration
 recipes/      Compact explicit mesh and sprite inputs
 .claude/      Claude Code skills for narration, mesh, sprites, web research, code analysis, and context optimization
-ROADMAP.md    Complete requested capability list and implementation status
+ROADMAP.md    Current Portuguese capability list and implementation status
+ROADMAP-ANNEX.md  Preserved historical requirements and phase decisions
 public files  index.html, styles.css, script.js, creative.js, and favicon.svg
 tests/        Node test runner tests
 licenses/     Third-party license texts
@@ -518,5 +529,5 @@ licenses/     Third-party license texts
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
 - `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, workflows, and the complete XZARVON HUB remain pending in [ROADMAP.md](ROADMAP.md).
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, autonomous workflows, and the complete XZARVON HUB remain pending. Explicit local `hub.workflow` sequences are partial and require review/authorization as described in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.

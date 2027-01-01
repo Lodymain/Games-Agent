@@ -29,6 +29,11 @@ import { executeCodeTool } from "./code-tools.js";
 import { executeContextTool } from "./context-tools.js";
 import { executeDatabaseTool } from "./database-tools.js";
 import { executeMemoryTool } from "./memory-tools.js";
+import { executeDataTool } from "./data-tools.js";
+import { executeDeveloperTool } from "./developer-tools.js";
+import { executeArtifactTool } from "./artifact-manager.js";
+import { executeHubTool } from "./hub-tools.js";
+import { listToolRegistry } from "./tool-registry.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_DIR = path.join(ROOT, "output");
@@ -178,6 +183,22 @@ export async function executeAgentTool(name, arguments_ = {}) {
   }
   if (typeof name === "string" && (name.startsWith("memory.") || name.startsWith("knowledge."))) {
     return { payload: await executeMemoryTool(name, args), binary: null, mimeType: null };
+  }
+  if (typeof name === "string" && name.startsWith("data.")) {
+    return { payload: await executeDataTool(name, args), binary: null, mimeType: null };
+  }
+  if (typeof name === "string" && (name === "response.validate" || name === "schema.infer")) {
+    return { payload: await executeDeveloperTool(name, args), binary: null, mimeType: null };
+  }
+  if (typeof name === "string" && name.startsWith("artifact.")) {
+    return { payload: await executeArtifactTool(name, args), binary: null, mimeType: null };
+  }
+  if (typeof name === "string" && (name.startsWith("hub.") || name === "tool.make" || name === "tool.benchmark")) {
+    const context = {
+      listTools: () => listToolRegistry(),
+      executeTool: (toolName, toolArgs) => executeAgentTool(toolName, toolArgs),
+    };
+    return { payload: await executeHubTool(name, args, context), binary: null, mimeType: null };
   }
   let mesh;
   let sprite;

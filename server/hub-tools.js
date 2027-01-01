@@ -1,0 +1,355 @@
+import { performance } from "node:perf_hooks";
+import { estimateTokens } from "./token-budget.js";
+import { validateSchema, verifyResult } from "./validation.js";
+
+const MAX_STEPS = 20;
+const MAX_CANDIDATES = 100;
+const SIDE_EFFECT_PREFIXES = ["web.", "db.", "memory.", "knowledge.", "file.", "config.", "artifact.", "api."];
+const BLOCKED_WORKFLOW_TOOLS = new Set(["hub.workflow", "tool.benchmark"]);
+
+function hubError(message, code = "HUB_INVALID_REQUEST", statusCode = 400) {
+  const error = new Error(message);
+  error.code = code;
+  error.statusCode = statusCode;
+  return error;
+}
+
+function requireObject(value, label = "arguments") {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw hubError(`${label} must be an object.`);
+  return value;
+}
+
+function requiredText(value, label, maximum = 200000) {
+  if (typeof value !== "string" || !value.trim()) throw hubError(`${label} must be a non-empty string.`);
+  if (value.length > maximum) throw hubError(`${label} is too large.`);
+  return value;
+}
+
+function integer(value, fallback, minimum, maximum, label) {
+  const resolved = value === undefined ? fallback : Number(value);
+  if (!Number.isInteger(resolved) || resolved < minimum || resolved > maximum) throw hubError(`${label} must be an integer from ${minimum} to ${maximum}.`);
+  return resolved;
+}
+
+function toolList(context) {
+  if (typeof context.listTools !== "function") throw hubError("Tool registry is unavailable.", "HUB_REGISTRY_UNAVAILABLE", 503);
+  return context.listTools();
+}
+
+async function execute(context, name, args) {
+  if (typeof context.executeTool !== "function") throw hubError("Tool dispatcher is unavailable.", "HUB_DISPATCH_UNAVAILABLE", 503);
+  const result = await context.executeTool(name, args);
+  return result && Object.hasOwn(result, "payload") ? result.payload : result;
+}
+
+function assertToolAllowed(name, args, tools) {
+  if (!tools.some((tool) => tool.name === name)) throw hubError(`Unknown tool: ${name}.`, "HUB_UNKNOWN_TOOL", 404);
+  if (BLOCKED_WORKFLOW_TOOLS.has(name)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
+  const sideEffect = SIDE_EFFECT_PREFIXES.some((prefix) => name.startsWith(prefix))
+    || name.startsWith("sprite.")
+    || ["mesh.export_obj", "mesh.export_glb", "synthesize_speech"].includes(name);
+  const explicitlyAllowed = args.authorized === true
+    && args.allowSideEffects === true
+    && Array.isArray(args.allowTools)
+    && args.allowTools.includes(name);
+  if (sideEffect && !explicitlyAllowed) throw hubError(`Tool ${name} has side effects; explicit workflow authorization is required.`, "HUB_SIDE_EFFECTS_BLOCKED", 403);
+}
+
+function discover(args, context) {
+  const query = typeof args.query === "string" ? args.query.toLocaleLowerCase() : "";
+  const category = args.category;
+  if (category !== undefined && typeof category !== "string") throw hubError("category must be a string.");
+  const matchingTools = toolList(context).filter((tool) => {
+    if (category && tool.category !== category) return false;
+    if (!query) return true;
+    return `${tool.name} ${tool.category} ${tool.description || ""}`.toLocaleLowerCase().includes(query);
+  });
+  const tools = matchingTools.slice(0, MAX_CANDIDATES);
+  const includeSchema = args.includeSchema === true;
+  const summaries = tools.map((tool) => ({
+    name: tool.name,
+    category: tool.category,
+    description: tool.description,
+    parameters: Object.keys(tool.inputSchema?.properties || {}),
+    ...(includeSchema ? { inputSchema: tool.inputSchema } : {}),
+  }));
+  return {
+    tools: summaries,
+    count: summaries.length,
+    truncated: matchingTools.length > tools.length,
+    metrics: { estimatedTokens: estimateTokens(JSON.stringify(summaries)) },
+  };
+}
+
+async function route(args, context) {
+  const task = requiredText(args.task || args.objective, "task");
+  const candidates = args.tools || toolList(context).map(({ name, description, category }) => ({ name, description, category })).slice(0, MAX_CANDIDATES);
+  if (!Array.isArray(candidates) || !candidates.length || candidates.length > MAX_CANDIDATES) throw hubError("tools must contain 1–100 candidates.");
+  const result = await execute(context, "context.tool_router", { task, tools: candidates });
+  return { ...result, discovery: args.tools ? "supplied" : "registry", executed: false };
+}
+
+function getPath(value, path) {
+  if (!path) return value;
+  let current = value;
+  for (const part of path.split(".")) {
+    if (!part || current === null || current === undefined || !Object.hasOwn(Object(current), part)) return undefined;
+    current = current[part];
+  }
+  return current;
+}
+
+function resolveReferences(value, history, previous, depth = 0) {
+  if (depth > 20) throw hubError("Argument reference nesting is too deep.");
+  if (typeof value === "string") {
+    if (value === "{{previous}}") return previous;
+    const exact = value.match(/^\{\{\s*steps\.(\d+)\.result(?:\.([A-Za-z0-9_.-]+))?\s*\}\}$/);
+    if (exact) {
+      const step = history[Number(exact[1])];
+      if (!step) throw hubError(`Reference to missing step ${exact[1]}.`);
+      return getPath(step.result, exact[2]);
+    }
+    return value.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (original, reference) => {
+      let replacement;
+      if (reference === "previous") replacement = previous;
+      else {
+        const referenceMatch = reference.match(/^steps\.(\d+)\.result(?:\.(.+))?$/);
+        if (!referenceMatch) return original;
+        const step = history[Number(referenceMatch[1])];
+        if (!step) throw hubError(`Reference to missing step ${referenceMatch[1]}.`);
+        replacement = getPath(step.result, referenceMatch[2]);
+      }
+      if (replacement === undefined || replacement === null || typeof replacement === "object") throw hubError("Embedded references must resolve to scalar values.");
+      return String(replacement);
+    });
+  }
+  if (Array.isArray(value)) return value.map((item) => resolveReferences(item, history, previous, depth + 1));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveReferences(item, history, previous, depth + 1)]));
+  return value;
+}
+
+function compactOutput(value) {
+  if (value === undefined) return undefined;
+  let text;
+  try { text = JSON.stringify(value, (key, item) => Buffer.isBuffer(item) ? { bytes: item.length } : item); } catch { return "[unserializable result]"; }
+  if (text === undefined) return String(value);
+  if (text.length <= 4000) {
+    try { return JSON.parse(text); } catch { return text; }
+  }
+  return { truncated: true, preview: text.slice(0, 4000), originalCharacters: text.length };
+}
+
+function artifactReferences(value, found = new Set()) {
+  if (!value || typeof value !== "object") return found;
+  if (typeof value.url === "string" && value.url.startsWith("/api/artifacts/")) found.add(value.url);
+  for (const item of Object.values(value)) artifactReferences(item, found);
+  return found;
+}
+
+async function workflow(args, context) {
+  requiredText(args.objective, "objective");
+  if (!Array.isArray(args.steps) || !args.steps.length || args.steps.length > MAX_STEPS) throw hubError(`steps must contain 1–${MAX_STEPS} items.`);
+  const maxTokens = integer(args.maxTokens, 3000, 1, 100000, "maxTokens");
+  const tools = toolList(context);
+  for (const [index, step] of args.steps.entries()) {
+    if (!step || typeof step !== "object" || typeof step.tool !== "string") throw hubError(`steps[${index}].tool is required.`);
+    if (step.args !== undefined) requireObject(step.args, `steps[${index}].args`);
+    assertToolAllowed(step.tool, args, tools);
+    if (step.verify !== undefined && (!step.verify || typeof step.verify !== "object" || Array.isArray(step.verify))) throw hubError(`steps[${index}].verify must be an object.`);
+  }
+
+  const history = [];
+  const summaries = [];
+  const references = new Set();
+  let previous;
+  let failed = false;
+  let budgetExceeded = false;
+  for (const [index, step] of args.steps.entries()) {
+    const resolvedArgs = resolveReferences(step.args || {}, history, previous);
+    const result = await execute(context, step.tool, resolvedArgs);
+    const verification = step.verify
+      ? Object.hasOwn(step.verify, "expected")
+        ? verifyResult(result, step.verify.schema, step.verify.expected)
+        : verifyResult(result, step.verify.schema)
+      : undefined;
+    history.push({ index, tool: step.tool, result });
+    previous = result;
+    for (const reference of artifactReferences(result)) references.add(reference);
+    const includeOutput = args.includeOutputs === true || step.includeOutput === true;
+    summaries.push({
+      index,
+      tool: step.tool,
+      status: verification && !verification.valid ? "failed" : "ok",
+      ...(verification ? { verification } : {}),
+      ...(includeOutput ? { output: compactOutput(result) } : {}),
+    });
+    let budgetStopped = false;
+    if (estimateTokens(JSON.stringify(summaries)) > maxTokens) {
+      budgetExceeded = true;
+      budgetStopped = true;
+      const last = summaries[summaries.length - 1];
+      if (last.output !== undefined) last.output = { truncated: true, reason: "maxTokens" };
+      if (estimateTokens(JSON.stringify(summaries)) > maxTokens) {
+        delete last.output;
+        last.truncated = true;
+      }
+    }
+    if (verification && !verification.valid) {
+      failed = true;
+      if (args.stopOnError !== false) break;
+    }
+    if (budgetStopped) break;
+  }
+  return {
+    steps: summaries,
+    completedSteps: summaries.filter((step) => step.status === "ok").length,
+    failed,
+    budgetExceeded,
+    artifactRefs: [...references],
+    metrics: { estimatedTokens: estimateTokens(JSON.stringify(summaries)), maxTokens, outputsCompact: args.includeOutputs !== true },
+    method: "sequential deterministic workflow; references are data lookups, never evaluated code",
+  };
+}
+
+function verify(args) {
+  if (!Object.hasOwn(args, "result")) throw hubError("result is required.");
+  const hasExpected = Object.hasOwn(args, "expected");
+  const result = hasExpected ? verifyResult(args.result, args.schema, args.expected) : verifyResult(args.result, args.schema);
+  return result;
+}
+
+function pythonDocstringText(value) {
+  return value
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"""', "'''")
+    .replaceAll("\r", " ")
+    .replaceAll("\n", " ");
+}
+
+function makeTool(args) {
+  const name = requiredText(args.name, "name", 80);
+  if (!/^[a-z][a-z0-9_.-]*$/.test(name)) throw hubError("name must start with a lowercase letter and contain only safe identifier characters.");
+  const description = requiredText(args.description, "description", 2000);
+  const schema = args.inputSchema === undefined ? { type: "object", properties: {} } : requireObject(args.inputSchema, "inputSchema");
+  const language = args.language || "javascript";
+  if (!["javascript", "python"].includes(language)) throw hubError("language must be javascript or python.");
+  const moduleName = name.replace(/[^A-Za-z0-9_]/g, "_");
+  const functionName = `tool_${moduleName}`;
+  const schemaText = JSON.stringify(schema, null, 2);
+  const files = language === "python" ? [
+    {
+      name: `${moduleName}.py`,
+      language,
+      content: `\"\"\"${pythonDocstringText(description)}\"\"\"\nimport json\n\nSCHEMA = json.loads(${JSON.stringify(schemaText)})\n\ndef ${functionName}(value):\n    # TODO: implement the reviewed operation.\n    return value\n`,
+    },
+    {
+      name: `${moduleName}_test.py`,
+      language,
+      content: `import unittest\nfrom ${moduleName} import ${functionName}\n\nclass Test(unittest.TestCase):\n    def test_identity_template(self):\n        self.assertEqual(${functionName}({\"ok\": True}), {\"ok\": True})\n\nif __name__ == \"__main__\":\n    unittest.main()\n`,
+    },
+  ] : [
+    {
+      name: `${name}.js`,
+      language,
+      content: `/** ${description.replaceAll("*/", "* /")} */\nexport const schema = ${schemaText};\n\nexport function ${functionName}(value) {\n  // TODO: implement the reviewed operation.\n  return value;\n}\n`,
+    },
+    {
+      name: `${name}.test.js`,
+      language,
+      content: `import test from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { ${functionName} } from \"./${name}.js\";\n\ntest(\"template identity\", () => {\n  assert.deepEqual(${functionName}({ ok: true }), { ok: true });\n});\n`,
+    },
+  ];
+  files.push({ name: `${name}.schema.json`, language: "json", content: `${schemaText}\n` });
+  return {
+    files,
+    executed: false,
+    warning: "Deterministic templates only. Review, complete, and test generated code before use; no files were written or executed.",
+  };
+}
+
+async function benchmark(args, context) {
+  const name = requiredText(args.tool, "tool", 200);
+  const tools = toolList(context);
+  assertToolAllowed(name, args, tools);
+  const iterations = integer(args.iterations, 5, 1, 20, "iterations");
+  const input = args.arguments === undefined ? {} : requireObject(args.arguments, "arguments");
+  const durations = [];
+  const heapBefore = process.memoryUsage().heapUsed;
+  for (let index = 0; index < iterations; index += 1) {
+    const started = performance.now();
+    await execute(context, name, input);
+    durations.push(performance.now() - started);
+  }
+  const heapAfter = process.memoryUsage().heapUsed;
+  const total = durations.reduce((sum, value) => sum + value, 0);
+  return {
+    tool: name,
+    iterations,
+    timings: { totalMs: Number(total.toFixed(3)), meanMs: Number((total / iterations).toFixed(3)), minMs: Number(Math.min(...durations).toFixed(3)), maxMs: Number(Math.max(...durations).toFixed(3)) },
+    memory: { heapBefore, heapAfter, heapDelta: heapAfter - heapBefore },
+    method: "local benchmark; outputs are discarded and side-effect tools require explicit workflow authorization",
+  };
+}
+
+export async function executeHubTool(name, args = {}, context = {}) {
+  requireObject(args);
+  if (name === "hub.discover") return discover(args, context);
+  if (name === "hub.route") return route(args, context);
+  if (name === "hub.workflow") return workflow(args, context);
+  if (name === "hub.verify") return verify(args);
+  if (name === "tool.make") return makeTool(args);
+  if (name === "tool.benchmark") return benchmark(args, context);
+  throw hubError(`Unknown hub tool: ${name}`, "HUB_UNKNOWN_TOOL", 404);
+}
+
+export const HUB_TOOL_REGISTRY = [
+  {
+    name: "hub.discover",
+    category: "hub",
+    description: "CapabilityDiscovery: filter registered tools and return compact parameter names; full schemas only on explicit request.",
+    inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 200 }, category: { type: "string" }, includeSchema: { type: "boolean" } } },
+  },
+  {
+    name: "hub.route",
+    category: "hub",
+    description: "ToolRouter: rank registry or supplied tool candidates for an objective without executing them.",
+    inputSchema: { type: "object", properties: { objective: { type: "string" }, task: { type: "string" }, tools: { type: "array", maxItems: 100 } }, anyOf: [{ required: ["objective"] }, { required: ["task"] }] },
+  },
+  {
+    name: "hub.workflow",
+    category: "hub",
+    description: "WorkflowEngine: execute an allowlisted sequence with data references, per-step verification, compact outputs, and artifact references.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        objective: { type: "string" },
+        steps: { type: "array", minItems: 1, maxItems: 20, items: { type: "object", properties: { tool: { type: "string" }, args: { type: "object" }, verify: { type: "object" }, includeOutput: { type: "boolean" } }, required: ["tool"] } },
+        maxTokens: { type: "integer", minimum: 1, maximum: 100000 },
+        includeOutputs: { type: "boolean" },
+        stopOnError: { type: "boolean" },
+        authorized: { type: "boolean" },
+        allowSideEffects: { type: "boolean" },
+        allowTools: { type: "array", items: { type: "string" } },
+      },
+      required: ["objective", "steps"],
+    },
+  },
+  {
+    name: "hub.verify",
+    category: "hub",
+    description: "ResultVerifier: check a tool result against a schema and optional deep expected value.",
+    inputSchema: { type: "object", properties: { result: {}, schema: { type: "object" }, expected: {} }, required: ["result"] },
+  },
+  {
+    name: "tool.make",
+    category: "hub",
+    description: "ToolMaker: generate reviewable JavaScript/Python module, schema, and test templates without writing or executing them.",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, description: { type: "string" }, inputSchema: { type: "object" }, language: { type: "string", enum: ["javascript", "python"] } }, required: ["name", "description"] },
+  },
+  {
+    name: "tool.benchmark",
+    category: "hub",
+    description: "ToolBenchmark: measure local duration and heap deltas for an allowlisted tool while discarding outputs.",
+    inputSchema: { type: "object", properties: { tool: { type: "string" }, arguments: { type: "object" }, iterations: { type: "integer", minimum: 1, maximum: 20 }, authorized: { type: "boolean" }, allowSideEffects: { type: "boolean" }, allowTools: { type: "array" } }, required: ["tool"] },
+  },
+];

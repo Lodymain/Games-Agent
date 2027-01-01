@@ -133,3 +133,23 @@ read-only unless allowWrite:true is explicitly authorized. Use code.rust_metrics
 only for static Rust metrics; it requires Rust/Cargo or XZARVON_RUST_BIN and
 does not compile or execute submitted source. Review all warnings before use.
 ```
+
+## Compact local P1/P2 tools
+
+```text
+Use data.forge/data.detect only for supplied JSON, JSONL/NDJSON, CSV/TSV, XML,
+a YAML subset, or text. Do not claim arbitrary file reading, full YAML, PDF,
+DOCX, or XLSX support. Use response.validate/schema.infer only for the bounded
+schema subset and deterministic inference; these are not generative or complete
+JSON Schema validators. Use code.metrics/code.dependencies for static lexical
+analysis only; never execute submitted source.
+
+Use artifact.save/list/get/delete/clean for local versioned artifacts. Deletion
+and cleanup require confirmation. Use hub.discover/hub.route for compact
+ranking, hub.workflow only for explicit allowlisted steps, and hub.verify for
+schema-subset checks. tool.make returns reviewable templates only: it does not
+write or execute files. tool.benchmark discards outputs. No autonomous planner,
+recursive workflow, automatic artifact saving, [LOCAL] P3, [MODELO], [PESADO],
+or new dependency is activated. See ROADMAP.md for current statuses and
+ROADMAP-ANNEX.md for preserved historical requirements.
+```

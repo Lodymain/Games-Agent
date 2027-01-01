@@ -2,6 +2,7 @@ import { estimateTokens } from "./token-budget.js";
 import { runPythonAst } from "./python-runner.js";
 import { analyzeJavaScriptLike } from "./typescript-analysis.js";
 import { executeRustMetrics } from "./rust-tools.js";
+import { analyzeCodeMetrics, mapCodeDependencies } from "./code-analytics.js";
 
 const MAX_SOURCE_CHARACTERS = 200000;
 const MAX_SYMBOLS = 80;
@@ -76,6 +77,9 @@ function makeResult(language, filename, source, analysis, includeSymbols) {
 
 export async function executeCodeTool(name, arguments_ = {}) {
   const args = arguments_ && typeof arguments_ === "object" && !Array.isArray(arguments_) ? arguments_ : {};
+  const knownTools = new Set(["code.python_ast", "code.javascript_ast", "code.typescript_ast", "code.rust_metrics", "code.metrics", "code.dependencies"]);
+  if (!knownTools.has(name)) throw codeError(`Unknown code tool: ${name}`, "CODE_UNKNOWN_TOOL", 404);
+  if (name === "code.dependencies") return mapCodeDependencies(args);
   const source = validateSource(args);
   const includeSymbols = args.includeSymbols !== false;
 
@@ -99,6 +103,11 @@ export async function executeCodeTool(name, arguments_ = {}) {
     case "code.rust_metrics": {
       const analysis = await executeRustMetrics(source);
       return makeResult("rust", logicalFilename(args.filename, "source.rs"), source, analysis, includeSymbols);
+    }
+    case "code.metrics": {
+      const filename = logicalFilename(args.filename, "source.js");
+      const language = args.language || (filename.endsWith(".py") ? "python" : filename.endsWith(".rs") ? "rust" : filename.endsWith(".ts") || filename.endsWith(".tsx") ? "typescript" : "javascript");
+      return analyzeCodeMetrics(source, language);
     }
     default:
       throw codeError(`Unknown code tool: ${name}`, "CODE_UNKNOWN_TOOL", 404);

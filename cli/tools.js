@@ -7,8 +7,8 @@ function printHelp() {
   console.log(`VoiceForge creative tools CLI
 
 Usage:
-  node cli/tools.js tools [--category 3d|sprites|language|web|code|context|database|memory]
-  node cli/tools.js prompt [--category 3d|sprites|language|web|code|context|database|memory]
+  node cli/tools.js tools [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub]
+  node cli/tools.js prompt [--category 3d|sprites|language|web|code|context|database|memory|data|developer|artifacts|hub]
   node cli/tools.js call <tool-name> [json] [--input file.json]
   node cli/tools.js call <tool-name> [json] --output file.obj|file.glb|file.png
 
@@ -22,6 +22,9 @@ Examples:
   node cli/tools.js call db.sqlite '{"operations":[{"sql":"select 1 as value"}]}'
   node cli/tools.js call memory.vault '{"action":"put","namespace":"demo","text":"Persistent agent memory."}'
   node cli/tools.js call memory.search '{"namespace":"demo","query":"agent memory"}'
+  node cli/tools.js call data.forge '{"data":"a: 1\\n","from":"yaml","to":"json"}'
+  node cli/tools.js call artifact.save '{"id":"demo","content":"hello","mimeType":"text/plain"}'
+  node cli/tools.js call hub.discover '{"query":"DataForge"}'
   node cli/tools.js tools --category sprites
 
 The call command reads JSON from an argument, --input, or stdin. Binary output
