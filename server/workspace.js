@@ -27,7 +27,6 @@ export const WORKSPACE_LIMITS = Object.freeze({
   maxOutputCharacters: 100000,
 });
 
-const WORKSPACE_ENV_NAMES = ["XZARVON_WORKSPACE_DIR", "XZARZON_WORKSPACE_DIR"];
 const MAX_INPUT_JSON = 1000000;
 const TEXT_DECODER = new TextDecoder("utf-8", { fatal: true });
 const MIME_TYPES = {
@@ -46,15 +45,9 @@ export function workspaceError(message, code = "WORKSPACE_INVALID_REQUEST", stat
 }
 
 export function getWorkspaceRoot() {
-  const configured = WORKSPACE_ENV_NAMES
-    .map((name) => process.env[name])
-    .filter((value) => typeof value === "string" && value.trim());
-  if (!configured.length) return null;
-  const roots = configured.map((value) => path.resolve(value));
-  if (new Set(roots).size !== 1) {
-    throw workspaceError("XZARVON_WORKSPACE_DIR and XZARZON_WORKSPACE_DIR must identify the same directory when both are set.", "WORKSPACE_ENV_AMBIGUOUS", 500);
-  }
-  return roots[0];
+  const configured = process.env.XZARVON_WORKSPACE_DIR;
+  if (typeof configured !== "string" || !configured.trim()) return null;
+  return path.resolve(configured);
 }
 
 export function workspaceDisabled(tool) {
@@ -64,7 +57,7 @@ export function workspaceDisabled(tool) {
     disabled: true,
     tool,
     method: "workspace tools are disabled until a trusted workspace directory is configured",
-    message: "XZARVON_WORKSPACE_DIR is not set (XZARZON_WORKSPACE_DIR is also accepted); workspace file tools are disabled. Set one to a trusted local directory to enable them.",
+    message: "XZARVON_WORKSPACE_DIR is not set; workspace file tools are disabled. Set it to a trusted local directory to enable them.",
   };
 }
 
@@ -95,6 +88,15 @@ function assertSensitive(relativePath) {
       throw workspaceError(`Sensitive hidden file or key path is blocked: ${segment}.`, "WORKSPACE_SENSITIVE_PATH", 403);
     }
     if (lower === ".env" || lower === ".git") throw workspaceError(`Sensitive path is blocked: ${segment}.`, "WORKSPACE_SENSITIVE_PATH", 403);
+  }
+}
+
+export function isSensitiveWorkspacePath(relativePath) {
+  try {
+    assertSensitive(relativePath);
+    return false;
+  } catch {
+    return true;
   }
 }
 

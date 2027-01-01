@@ -141,7 +141,9 @@ Use data.forge/data.detect only for supplied JSON, JSONL/NDJSON, CSV/TSV, XML,
 a YAML subset, or text. Do not claim full YAML, PDF, DOCX, or XLSX support.
 Workspace file tools require XZARVON_WORKSPACE_DIR and only read bounded,
 confined files; git.pilot workspace mode is limited to read-only log/diff in
-that repository. Use response.validate/schema.infer only for the bounded schema
+that repository. Diff output excludes sensitive hidden/key paths, and an
+isolated minimal Git config prevents .git/config filters or diff drivers from
+executing. Use response.validate/schema.infer only for the bounded schema
 subset and deterministic inference; these are not generative or complete JSON
 Schema validators. Use code.metrics/code.dependencies for static lexical
 analysis only; never execute submitted source.
@@ -152,7 +154,10 @@ ranking, hub.workflow only for explicit allowlisted steps, and hub.verify for
 schema-subset checks. hub.run is dry-run by default: review its called/avoided
 plan and supply confirm:true to execute at most 20 explicit steps; it uses
 hub.verify checks and can save compact reports/outputs through ArtifactManager.
-tool.make returns reviewable templates only: it does not write or execute files.
+confirm:true does not authorize side effects: side-effecting steps need
+authorized:true, allowSideEffects:true, and an allowTools entry; ArtifactManager
+writes also need authorized:true and allowSideEffects:true. tool.make returns
+reviewable templates only: it does not write or execute files.
 tool.benchmark discards outputs. No autonomous planner, recursive workflow,
 arbitrary file reads outside the workspace, [LOCAL] P3, [MODELO], [PESADO], or
 new dependency is activated. See ROADMAP.md for current statuses and

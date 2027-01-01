@@ -372,8 +372,9 @@ async function run(args, context) {
   const includeOutputs = runBoolean(input.includeOutputs, "includeOutputs");
   const stopOnError = runBoolean(input.stopOnError, "stopOnError", true);
   if (input.saveArtifact !== undefined && input.saveArtifacts !== undefined && input.saveArtifact !== input.saveArtifacts) throw hubError("saveArtifact and saveArtifacts must agree when both are supplied.");
-  const saveReport = runBoolean(input.saveArtifact === undefined ? input.saveArtifacts : input.saveArtifact, "saveArtifact", true);
-  const saveOutputs = runBoolean(input.saveOutputs, "saveOutputs") || input.saveArtifacts === true;
+  const saveReportRequested = runBoolean(input.saveArtifact === undefined ? input.saveArtifacts : input.saveArtifact, "saveArtifact", true);
+  const saveOutputsRequested = runBoolean(input.saveOutputs, "saveOutputs") || input.saveArtifacts === true;
+  const sideEffectsAuthorized = input.authorized === true && input.allowSideEffects === true;
   const finalVerify = input.verify === undefined ? null : requireObject(input.verify, "verify");
   const allowTools = input.allowTools === undefined ? null : input.allowTools;
   if (allowTools !== null && (!Array.isArray(allowTools) || allowTools.length > 100 || allowTools.some((name) => typeof name !== "string" || !name.trim()))) throw hubError("allowTools must contain at most 100 tool names.");
@@ -399,6 +400,10 @@ async function run(args, context) {
       includeOutput: runBoolean(step.includeOutput, `steps[${index}].includeOutput`),
     };
   });
+  const artifactSavingRequested = saveReportRequested || saveOutputsRequested || steps.some((step) => step.save);
+  const artifactSavingBlocked = confirmed && artifactSavingRequested && !sideEffectsAuthorized;
+  const saveReport = confirmed ? saveReportRequested && sideEffectsAuthorized : saveReportRequested;
+  const saveOutputs = confirmed ? saveOutputsRequested && sideEffectsAuthorized : saveOutputsRequested;
   const planHash = sha256(stableJson({ objective, steps }));
   const plan = steps.map((step, index) => ({
     index,
@@ -416,6 +421,8 @@ async function run(args, context) {
     confirmationRequired: !confirmed,
     saveArtifact: saveReport,
     saveOutputs,
+    sideEffectsAuthorized,
+    artifactSavingBlocked,
     maxTokens,
     method: "bounded deterministic explicit-plan runner; dry-run by default; references are data lookups, never evaluated code; no autonomous planning or recursive workflows",
   };
@@ -433,12 +440,12 @@ async function run(args, context) {
     return boundRunResponse(response);
   }
 
-  // confirm:true authorizes exactly the explicit, non-recursive plan unless
-  // side-effect authorization is explicitly denied. allowTools further restricts it.
+  // confirm:true authorizes only the explicit, non-recursive plan. Side-effecting
+  // tools need independent authorized/allowSideEffects flags and an allowlist entry.
   const authorization = {
     ...input,
-    authorized: input.authorized === undefined ? confirmed : input.authorized,
-    allowSideEffects: input.allowSideEffects === undefined ? confirmed : input.allowSideEffects,
+    authorized: input.authorized === true,
+    allowSideEffects: input.allowSideEffects === true,
     allowTools: allowTools || steps.map((step) => step.tool),
   };
   for (const step of steps) assertToolAllowed(step.tool, authorization, tools);
@@ -512,8 +519,9 @@ async function run(args, context) {
     summaries.push(summary);
     if (verification && !verification.valid) failed = true;
 
-    if (step.save || saveOutputs) {
-      if (verification && !verification.valid) summary.artifactAvoided = "verification-failed";
+    if (step.save || saveOutputsRequested) {
+      if (artifactSavingBlocked) summary.artifactAvoided = "side-effects-not-authorized";
+      else if (verification && !verification.valid) summary.artifactAvoided = "verification-failed";
       else {
         try {
           const saved = await saveRunStepArtifact(context, step, index, result, binary, mimeType, planHash);
@@ -618,6 +626,8 @@ async function run(args, context) {
     } catch (error) {
       response.artifactError = runError(error);
     }
+  } else if (artifactSavingBlocked) {
+    response.artifactAvoided = "side-effects-not-authorized";
   }
   response.artifactRefs = [...references];
   response.metrics = { estimatedTokens: estimateTokens(JSON.stringify(response)), maxTokens, plannedSteps: steps.length, calledSteps: calledIndexes.size, avoidedSteps: avoidedReport.length };
@@ -752,7 +762,7 @@ export const HUB_TOOL_REGISTRY = [
   {
     name: "hub.run",
     category: "hub",
-    description: "HubRun: execute a bounded explicit plan after confirmation; dry-run reports called/avoided tools, verifies results, and saves compact reports/outputs through ArtifactManager.",
+    description: "HubRun: execute a bounded explicit plan after confirmation; dry-run reports called/avoided tools and verifies results. Confirmation does not authorize side effects; side-effecting steps and ArtifactManager writes require explicit authorized/allowSideEffects flags.",
     inputSchema: {
       type: "object",
       properties: {
@@ -778,12 +788,12 @@ export const HUB_TOOL_REGISTRY = [
         maxTokens: { type: "integer", minimum: 1, maximum: 100000 },
         includeOutputs: { type: "boolean" },
         stopOnError: { type: "boolean" },
-        saveArtifact: { type: "boolean", default: true },
+        saveArtifact: { type: "boolean", default: true, description: "Request a report; writing requires authorized:true and allowSideEffects:true." },
         saveArtifacts: { type: "boolean" },
-        saveOutputs: { type: "boolean" },
+        saveOutputs: { type: "boolean", description: "Request output saving; writing requires authorized:true and allowSideEffects:true." },
         verify: { type: "object" },
-        authorized: { type: "boolean" },
-        allowSideEffects: { type: "boolean" },
+        authorized: { type: "boolean", description: "Independent authorization required for side effects; confirm:true does not imply it." },
+        allowSideEffects: { type: "boolean", description: "Explicitly permit side-effecting steps and ArtifactManager writes." },
         allowTools: { type: "array", maxItems: 100, items: { type: "string" } },
       },
       anyOf: [{ required: ["objective", "steps"] }, { required: ["task", "steps"] }],

@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
+import { access, chmod, mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { executeAgentTool } from "../server/agent-tools.js";
 import { handleMcpMessage } from "../mcp/server.js";
 import { createVoiceForgeServer } from "../server/index.js";
@@ -74,8 +74,13 @@ test("workspace files are bounded, confined, and disabled without a trusted root
   await writeFile(path.join(outside, "secret.txt"), "secret");
   await symlink(outside, path.join(root, "escape"));
   await symlink(path.join(base, "missing-target"), path.join(root, "dangling"));
-  delete process.env.XZARZON_WORKSPACE_DIR;
+
+  // The removed alias must not enable workspace access or override the primary variable.
+  process.env.XZARZON_WORKSPACE_DIR = root;
+  const aliasOnly = await call("file.preview", { path: "notes.txt" });
+  assert.equal(aliasOnly.disabled, true);
   process.env.XZARVON_WORKSPACE_DIR = root;
+  process.env.XZARZON_WORKSPACE_DIR = outside;
   process.env.XZARVON_ARTIFACT_DIR = artifacts;
 
   const preview = await call("file.preview", { path: "notes.txt", maxCharacters: 100 });
@@ -126,9 +131,13 @@ test("workspace Git supports only confined read-only log and diff, including del
   git(root, "config", "user.email", "workspace@example.invalid");
   await writeFile(path.join(root, "a.txt"), "one\n");
   await writeFile(path.join(root, "gone.txt"), "gone\n");
+  await writeFile(path.join(root, ".env"), "initial-secret\n");
+  await writeFile(path.join(root, "credentials.txt"), "initial-credentials\n");
   git(root, "add", ".");
   git(root, "commit", "-qm", "initial");
   await writeFile(path.join(root, "a.txt"), "two\n");
+  await writeFile(path.join(root, ".env"), "changed-secret\n");
+  await writeFile(path.join(root, "credentials.txt"), "changed-credentials\n");
   await rm(path.join(root, "gone.txt"));
   await symlink(path.join(root, "missing-target"), path.join(root, "dangling"));
   useWorkspace(context, root);
@@ -136,7 +145,9 @@ test("workspace Git supports only confined read-only log and diff, including del
   const all = await call("git.pilot", { action: "diff" });
   assert.equal(all.enabled, true);
   assert.equal(all.fileCount, 2);
+  assert.equal(all.sensitiveExcluded, 2);
   assert.match(all.diff.text, /gone\.txt/);
+  assert.doesNotMatch(all.diff.text, /\.env|credentials\.txt|changed-secret|changed-credentials/);
   const deleted = await call("git.pilot", { action: "diff", paths: ["gone.txt"] });
   assert.equal(deleted.fileCount, 1);
   assert.match(deleted.diff.text, /deleted file/);
@@ -166,6 +177,36 @@ test("workspace Git supports only confined read-only log and diff, including del
   await writeFile(path.join(worktree, ".git"), `gitdir: ${path.join(root, ".git")}\n`);
   process.env.XZARVON_WORKSPACE_DIR = worktree;
   await expectCode(call("git.pilot", { action: "diff" }), "WORKSPACE_GIT_DIR_UNSAFE");
+});
+
+test("workspace Git does not execute filters or diff drivers from .git/config", async (context) => {
+  const base = await temporaryDirectory(context, "xzarvon-git-filter-");
+  const root = path.join(base, "root");
+  await mkdir(root);
+  git(root, "init", "-q");
+  git(root, "config", "user.name", "Workspace Test");
+  git(root, "config", "user.email", "workspace@example.invalid");
+  await writeFile(path.join(root, "a.txt"), "one\n");
+  await writeFile(path.join(root, ".gitattributes"), "*.txt filter=evil diff=evil\n");
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "initial");
+  await writeFile(path.join(root, "a.txt"), "two\n");
+
+  const marker = path.join(base, "filter-executed");
+  const filter = path.join(base, "filter.sh");
+  await writeFile(filter, `#!/bin/sh\nprintf 'called\\n' >> ${JSON.stringify(marker)}\nprintf 'converted\\n'\n`);
+  await chmod(filter, 0o755);
+  git(root, "config", "filter.evil.clean", filter);
+  git(root, "config", "filter.evil.smudge", filter);
+  git(root, "config", "diff.evil.command", filter);
+  git(root, "config", "diff.evil.textconv", filter);
+  git(root, "config", "diff.external", filter);
+  useWorkspace(context, root);
+
+  const result = await call("git.pilot", { action: "diff", paths: ["a.txt"] });
+  assert.match(result.diff.text, /\+two/);
+  assert.doesNotMatch(result.diff.text, /converted/);
+  await assert.rejects(access(marker), { code: "ENOENT" });
 });
 
 test("hub.run is a confirmed deterministic plan with called/avoided reports and ArtifactManager output", async (context) => {
@@ -200,6 +241,17 @@ test("hub.run is a confirmed deterministic plan with called/avoided reports and 
   assert.deepEqual(sideEffectDry.called, []);
   assert.equal(sideEffectDry.artifact, null);
   await assert.rejects(call("artifact.get", { id: "must-not-exist" }), /not found/i);
+
+  const blockedReport = await call("hub.run", {
+    objective: "confirmation does not authorize report writes",
+    confirm: true,
+    steps: [{ tool: "data.detect", args: { data: "a" } }],
+  });
+  assert.equal(blockedReport.calledCount, 1);
+  assert.equal(blockedReport.artifactSavingBlocked, true);
+  assert.equal(blockedReport.artifactAvoided, "side-effects-not-authorized");
+  assert.equal(blockedReport.artifact, null);
+  assert.equal((await call("artifact.list", {})).count, 0);
 
   const confirmed = await call("hub.run", { objective: "convert and validate", steps, confirm: true, includeOutputs: true, saveArtifact: false });
   assert.equal(confirmed.dryRun, false);
@@ -271,12 +323,21 @@ test("hub.run is a confirmed deterministic plan with called/avoided reports and 
   await assert.rejects(call("hub.run", { objective: "recursive", steps: [{ tool: "hub.run" }] }), /Recursive workflows/);
   await assert.rejects(call("hub.workflow", { objective: "recursive", steps: [{ tool: "hub.run" }] }), /Recursive workflows/);
   await assert.rejects(call("hub.run", { objective: "bad confirmation", confirm: "yes", steps: [{ tool: "data.detect", args: { data: "a" } }] }), /confirm must be a boolean/);
+  await assert.rejects(call("hub.run", {
+    objective: "confirmation is not side-effect authorization",
+    confirm: true,
+    saveArtifact: false,
+    steps: [{ tool: "artifact.save", args: { id: "confirm-only-must-not-save", content: "no" } }],
+  }), /side effects/);
+  await assert.rejects(call("artifact.get", { id: "confirm-only-must-not-save" }), /not found/i);
   await assert.rejects(call("hub.run", { objective: "denied side effect", confirm: true, authorized: false, saveArtifact: false, steps: [{ tool: "artifact.save", args: { content: "no" } }] }), /side effects/);
   await assert.rejects(call("hub.run", { objective: "bad args", steps: [{ tool: "data.forge", args: {} }] }), /Invalid arguments/);
 
   const saved = await call("hub.run", {
     objective: "save converted output",
     confirm: true,
+    authorized: true,
+    allowSideEffects: true,
     saveOutputs: true,
     steps: [{ tool: "data.forge", args: { data: "a: 1\n", from: "yaml", to: "json" }, save: true }],
     verify: { schema: { type: "object", required: ["value"] } },
@@ -294,6 +355,9 @@ test("hub.run is a confirmed deterministic plan with called/avoided reports and 
   const binaryRun = await call("hub.run", {
     objective: "save binary output",
     confirm: true,
+    authorized: true,
+    allowSideEffects: true,
+    allowTools: ["sprite.create"],
     saveArtifact: false,
     saveOutputs: true,
     steps: [{ tool: "sprite.create", args: { width: 1, height: 1, color: "#ff0000" } }],

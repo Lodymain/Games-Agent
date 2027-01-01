@@ -10,9 +10,9 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 
 - Apenas capacidades locais determinísticas foram adicionadas, sem modelo generativo e sem execução autónoma de código fornecido.
 - `DataForge` aceita JSON, JSONL/NDJSON, CSV/TSV, XML, um subconjunto de YAML e texto fornecido. Não processa PDF/DOCX/XLSX. XML bloqueia DOCTYPE/ENTITIES; YAML não suporta âncoras, tags ou escalares de bloco. A leitura opcional de ficheiros é feita apenas pelo adaptador de workspace confinado, com limites de tamanho e caminhos;
-- O workspace requer `XZARVON_WORKSPACE_DIR` (ou o alias `XZARZON_WORKSPACE_DIR`) num diretório confiado pelo operador. Sem essa configuração, as seis tools `files` devolvem um payload `disabled:true`. Travessias, caminhos sensíveis, symlinks que escapam e ficheiros fora dos limites são recusados; `file.watcher` é uma operação instantânea (one-shot), sem daemon;
-- `git.pilot` em modo workspace executa apenas `git log` e `git diff` somente leitura dentro de um `.git` convencional contido no workspace. Não pesquisa repositórios pais, não aceita pathspec magic nem gitdirs externos, e desativa diff externo/textconv; os caminhos eliminados ou inexistentes são tratados dentro dos limites;
-- `hub.run` é um executor determinístico de planos explícitos, não um planeador autónomo. É dry-run por omissão e exige `confirm:true` para chamar tools; limita-se a 20 passos, reporta `called`/`avoided`, usa `hub.verify` e guarda relatórios compactos/opcionais através do ArtifactManager. Recursão e chamadas duplicadas exatas são evitadas.
+- O workspace requer `XZARVON_WORKSPACE_DIR` num diretório confiado pelo operador. Sem essa configuração, as seis tools `files` devolvem um payload `disabled:true`. Travessias, caminhos sensíveis, symlinks que escapam e ficheiros fora dos limites são recusados; `file.watcher` é uma operação instantânea (one-shot), sem daemon;
+- `git.pilot` em modo workspace executa apenas `git log` e `git diff` somente leitura dentro de um `.git` convencional contido no workspace. Não pesquisa repositórios pais, não aceita pathspec magic nem gitdirs externos. O diff exclui caminhos sensíveis hidden/key (com contagem `sensitiveExcluded`) e usa um gitdir temporário com configuração mínima, impedindo que filtros clean/smudge, diff externo ou textconv definidos em `.git/config` sejam executados; os caminhos eliminados ou inexistentes são tratados dentro dos limites;
+- `hub.run` é um executor determinístico de planos explícitos, não um planeador autónomo. É dry-run por omissão e exige `confirm:true` para chamar tools; limita-se a 20 passos, reporta `called`/`avoided`, usa `hub.verify` e guarda relatórios compactos/opcionais através do ArtifactManager. A confirmação não autoriza efeitos colaterais: tools com efeitos colaterais exigem `authorized:true`, `allowSideEffects:true` e presença em `allowTools`; gravações de relatórios/outputs também exigem os dois flags e são reportadas como bloqueadas quando faltam. Recursão e chamadas duplicadas exatas são evitadas.
 - `ResponseValidator` usa um subconjunto limitado de JSON Schema e regex conservadores. Não é um validador completo nem uma verificação semântica por modelo.
 - `CodeMetrics` e `DependencyMapper` fazem análise estática lexical. Código fornecido nunca é executado. `tool.make` apenas gera modelos para revisão, sem escrever ou executar ficheiros.
 - `ArtifactManager` usa `output/` por omissão ou `XZARVON_ARTIFACT_DIR`. IDs, versões, metadados, descarregamentos e limpeza são locais; não há encriptação, autenticação multi-inquilino ou armazenamento remoto.
@@ -113,7 +113,7 @@ Não há armazenamento PostgreSQL real para a memória nem políticas automátic
 | ToolMaker | Parcial | `tool.make`; apenas modelos para revisão |
 | ToolBenchmark | Implementado (local) | `tool.benchmark`; duração e memória locais |
 | ResultVerifier | Implementado (subconjunto) | `hub.verify` e `hub.run`; subconjunto de esquema e igualdade profunda |
-| ArtifactManager | Implementado (local) | `artifact.save/list/get/delete/clean`; `hub.run` guarda relatórios e outputs opcionais |
+| ArtifactManager | Implementado (local) | `artifact.save/list/get/delete/clean`; `hub.run` guarda relatórios e outputs opcionais somente com autorização explícita de efeitos colaterais |
 
 ### Os dez passos do HUB
 
@@ -123,14 +123,14 @@ Não há armazenamento PostgreSQL real para a memória nem políticas automátic
 | Identificar ferramentas | Parcial — descoberta/classificação lexical; o plano é fornecido, não descoberto autonomamente |
 | Selecionar ferramentas | Implementado para planos explícitos com `allowTools` opcional; recomendação continua revista |
 | Organizar sequência | Implementado para até 20 passos explícitos, sem planeador autónomo |
-| Executar operações | Implementado após `confirm:true`; dry-run não chama tools |
+| Executar operações | Implementado após `confirm:true`; dry-run não chama tools e efeitos colaterais exigem autorização independente |
 | Verificar resultados | Implementado (subconjunto) — `hub.verify`, schema e valor esperado |
 | Retornar resultados relevantes | Implementado — resultados compactos, `called`/`avoided` e referências de artefactos |
-| Guardar ficheiros centralmente | Implementado (local) — relatório de `hub.run` e outputs opcionais através do ArtifactManager |
+| Guardar ficheiros centralmente | Implementado (local) — relatório de `hub.run` e outputs opcionais através do ArtifactManager, com `authorized:true` e `allowSideEffects:true` |
 | Evitar chamadas desnecessárias | Implementado para dry-run, allowlist e chamadas duplicadas exatas |
 | Controlar tokens | Implementado — resultados compactos, limites de entrada/saída e `maxTokens` |
 
-O HUB continua **parcial** como orquestrador autónomo completo; `hub.run` executa apenas planos explícitos confirmados.
+O HUB continua **parcial** como orquestrador autónomo completo; `hub.run` executa apenas planos explícitos confirmados e não concede autorização de efeitos colaterais por confirmação.
 
 ## 5. Programação e ferramentas de desenvolvimento
 
