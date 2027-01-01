@@ -3,13 +3,12 @@ import { estimateTokens } from "./token-budget.js";
 import { validateSchema, verifyResult } from "./validation.js";
 import { assertSafeKeys, canonicalize, sha256, stableJson } from "./p2-utils.js";
 import { createEventBus } from "./group1-event-tools.js";
+import { externalSideEffect, isRecursiveWorkflowTool } from "./group2-shared.js";
 
 const MAX_STEPS = 20;
 const MAX_CANDIDATES = 100;
-// The new config/api tools only inspect caller-supplied JSON. Keep external
-// and persistent prefixes here; read-only inspection must not need side-effect authorization.
-const SIDE_EFFECT_PREFIXES = ["web.", "db.", "memory.", "knowledge.", "file.", "artifact."];
-const BLOCKED_WORKFLOW_TOOLS = new Set(["hub.workflow", "hub.run", "tool.benchmark"]);
+// External and persistent effects are shared with Group 2 impact analysis;
+// read-only inspection must not need side-effect authorization.
 
 function hubError(message, code = "HUB_INVALID_REQUEST", statusCode = 400) {
   const error = new Error(message);
@@ -46,16 +45,14 @@ async function execute(context, name, args) {
   return result && Object.hasOwn(result, "payload") ? result.payload : result;
 }
 
-function toolHasSideEffects(name) {
-  return SIDE_EFFECT_PREFIXES.some((prefix) => name.startsWith(prefix))
-    || name.startsWith("sprite.")
-    || ["mesh.export_obj", "mesh.export_glb", "synthesize_speech"].includes(name);
+function toolHasSideEffects(name, args = {}) {
+  return externalSideEffect(name, args);
 }
 
-function assertToolAllowed(name, args, tools) {
+function assertToolAllowed(name, args, tools, stepArgs = {}) {
   if (!tools.some((tool) => tool.name === name)) throw hubError(`Unknown tool: ${name}.`, "HUB_UNKNOWN_TOOL", 404);
-  if (BLOCKED_WORKFLOW_TOOLS.has(name)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
-  const sideEffect = toolHasSideEffects(name);
+  if (isRecursiveWorkflowTool(name)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
+  const sideEffect = toolHasSideEffects(name, stepArgs);
   const explicitlyAllowed = args.authorized === true
     && args.allowSideEffects === true
     && Array.isArray(args.allowTools)
@@ -165,7 +162,7 @@ async function workflow(args, context) {
   for (const [index, step] of args.steps.entries()) {
     if (!step || typeof step !== "object" || typeof step.tool !== "string") throw hubError(`steps[${index}].tool is required.`);
     if (step.args !== undefined) requireObject(step.args, `steps[${index}].args`);
-    assertToolAllowed(step.tool, args, tools);
+    assertToolAllowed(step.tool, args, tools, step.args || {});
     if (step.verify !== undefined && (!step.verify || typeof step.verify !== "object" || Array.isArray(step.verify))) throw hubError(`steps[${index}].verify must be an object.`);
   }
 
@@ -387,7 +384,7 @@ async function run(args, context) {
     const tool = requiredText(step.tool, `steps[${index}].tool`, 200);
     const definition = definitions.get(tool);
     if (!definition) throw hubError(`Unknown tool: ${tool}.`, "HUB_UNKNOWN_TOOL", 404);
-    if (BLOCKED_WORKFLOW_TOOLS.has(tool)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
+    if (isRecursiveWorkflowTool(tool)) throw hubError("Recursive workflows are not allowed.", "HUB_RECURSIVE_WORKFLOW");
     if (allowed && !allowed.has(tool)) throw hubError(`Tool ${tool} is not in allowTools.`, "HUB_TOOL_NOT_ALLOWED", 403);
     const stepArgs = step.args === undefined ? {} : requireObject(step.args, `steps[${index}].args`);
     const specification = step.verify === undefined ? null : requireObject(step.verify, `steps[${index}].verify`);
@@ -451,7 +448,7 @@ async function run(args, context) {
     allowSideEffects: input.allowSideEffects === true,
     allowTools,
   };
-  for (const step of steps) assertToolAllowed(step.tool, authorization, tools);
+  for (const step of steps) assertToolAllowed(step.tool, authorization, tools, step.args);
 
   const history = Array(steps.length);
   const eventBus = createEventBus();
@@ -698,7 +695,7 @@ function makeTool(args) {
 async function benchmark(args, context) {
   const name = requiredText(args.tool, "tool", 200);
   const tools = toolList(context);
-  assertToolAllowed(name, args, tools);
+  assertToolAllowed(name, args, tools, args.arguments || {});
   const iterations = integer(args.iterations, 5, 1, 20, "iterations");
   const input = args.arguments === undefined ? {} : requireObject(args.arguments, "arguments");
   const durations = [];

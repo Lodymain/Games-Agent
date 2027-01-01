@@ -413,9 +413,9 @@ test("workspace and hub.run tools are available through MCP, HTTP, and CLI", asy
   await writeFile(path.join(root, "notes.txt"), "transport needle\n");
   useWorkspace(context, root, artifacts);
 
-  assert.equal(TOOL_REGISTRY.length, 102);
+  assert.equal(TOOL_REGISTRY.length, 120);
   const listed = await handleMcpMessage({ jsonrpc: "2.0", id: 1000, method: "tools/list" });
-  assert.equal(listed.result.tools.length, 107);
+  assert.equal(listed.result.tools.length, 125);
   for (const name of ["hub.run", "file.preview", "file.reader", "file.search", "local.index", "file.watcher", "file.convert"]) {
     assert.ok(listed.result.tools.some((tool) => tool.name === name), name);
   }
@@ -456,8 +456,8 @@ test("workspace and hub.run tools are available through MCP, HTTP, and CLI", asy
   assert.equal(JSON.parse(cliPreview.stdout).enabled, true);
   const cliFiles = spawnSync(process.execPath, ["cli/tools.js", "tools", "--category", "files", "--json"], { cwd: ROOT, env, encoding: "utf8", timeout: 10000 });
   assert.equal(cliFiles.status, 0, cliFiles.stderr);
-  assert.equal(JSON.parse(cliFiles.stdout).length, 6);
+  assert.equal(JSON.parse(cliFiles.stdout).length, 8);
   const cliAll = spawnSync(process.execPath, ["cli/tools.js", "tools", "--json"], { cwd: ROOT, env, encoding: "utf8", timeout: 10000 });
   assert.equal(cliAll.status, 0, cliAll.stderr);
-  assert.equal(JSON.parse(cliAll.stdout).length, 102);
+  assert.equal(JSON.parse(cliAll.stdout).length, 120);
 });
