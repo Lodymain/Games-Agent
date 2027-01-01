@@ -1,0 +1,15 @@
+{
+  "name": "agent-authored pixel sprite",
+  "description": "Rows of hexadecimal RGBA colors; no image model or external asset is required.",
+  "tool": "sprite.create",
+  "input": {
+    "width": 4,
+    "height": 4,
+    "pixels": [
+      ["#00000000", "#ff0000ff", "#00ff00ff", "#00000000"],
+      ["#ff0000ff", "#ff0000ff", "#00ff00ff", "#ff0000ff"],
+      ["#0000ffff", "#ff0000ff", "#00ff00ff", "#0000ffff"],
+      ["#00000000", "#0000ffff", "#00ff00ff", "#00000000"]
+    ]
+  }
+}

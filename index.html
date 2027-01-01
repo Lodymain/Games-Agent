@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="VoiceForge is an agent-ready audio, explicit 3D mesh, and pixel sprite studio with WAV, MP3, OBJ, GLB, and PNG export." />
+  <meta name="theme-color" content="#0b0d14" />
+  <title>VoiceForge — Agent creative studio</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="VoiceForge home">
+      <span class="brand-mark" aria-hidden="true">V/</span>
+      <span class="brand-name">voice<span>forge</span><small>studio</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#studio">Studio</a>
+      <a href="#insights">Insights</a>
+      <a href="#creative">3D + sprites</a>
+      <a href="#integrations">Integrations</a>
+      <a href="#brief">Creative brief</a>
+    </nav>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme">
+      <span aria-hidden="true">☀</span>
+    </button>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> AGENT-READY AUDIO + CREATIVE TOOLS</p>
+        <h1>Give your words<br /><span>a voice.</span></h1>
+        <p class="hero-description">
+          Turn text written by Claude, another AI agent, or your own workflow into
+          downloadable WAV and MP3 audio. Build explicit 3D meshes and pixel
+          sprites in the same agent-ready workspace, with token-aware planning
+          and quality checks.
+        </p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#studio">Open the studio <span aria-hidden="true">↘</span></a>
+          <a class="button button-secondary" href="#integrations">Connect an agent</a>
+        </div>
+        <ul class="hero-meta" aria-label="Project highlights">
+          <li>Local audio generation</li>
+          <li>WAV + MP3</li>
+          <li>Agent API + MCP</li>
+          <li>Explicit mesh + pixel sprites</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual" aria-label="VoiceForge audio workspace preview">
+        <div class="sound-card">
+          <div class="sound-card-top">
+            <span class="sound-label">NARRATION / 001</span>
+            <span class="sound-badge">LIVE</span>
+          </div>
+          <div class="sound-wave" aria-hidden="true">
+            <i style="height: 22%"></i><i style="height: 48%"></i><i style="height: 76%"></i>
+            <i style="height: 42%"></i><i style="height: 92%"></i><i style="height: 58%"></i>
+            <i style="height: 34%"></i><i style="height: 70%"></i><i style="height: 46%"></i>
+            <i style="height: 84%"></i><i style="height: 52%"></i><i style="height: 28%"></i>
+            <i style="height: 64%"></i><i style="height: 38%"></i><i style="height: 76%"></i>
+            <i style="height: 48%"></i><i style="height: 90%"></i><i style="height: 56%"></i>
+            <i style="height: 32%"></i><i style="height: 68%"></i><i style="height: 44%"></i>
+          </div>
+          <div class="sound-card-bottom">
+            <span>TEXT → VOICE</span>
+            <span class="sound-time">00:00 / READY</span>
+          </div>
+        </div>
+        <div class="floating-card"><span aria-hidden="true">✦</span> no API key required<br />for local synthesis</div>
+      </div>
+    </section>
+
+    <section class="section studio-section" id="studio">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">01 / CREATE</p>
+          <h2>Your voice workspace</h2>
+        </div>
+        <p>Write or paste agent output. Optimize it. Hear it. Download it.</p>
+      </div>
+
+      <div class="studio-grid">
+        <article class="panel editor-panel">
+          <div class="panel-heading">
+            <span>SCRIPT INPUT</span>
+            <span id="text-stats">0 characters</span>
+          </div>
+          <label class="field-label" for="speech-text">Narration text</label>
+          <textarea id="speech-text" spellcheck="true">Most people think better narration starts with a bigger vocabulary. It does not. Start with one clear idea, add a specific example, and give your audience a reason to care. That is how a simple script becomes useful.</textarea>
+          <div class="editor-actions">
+            <button class="button button-secondary" id="optimize-button" type="button">Optimize &amp; analyze</button>
+            <button class="button button-primary" id="generate-button" type="button">Generate audio <span aria-hidden="true">▶</span></button>
+          </div>
+
+          <div class="settings-grid">
+            <label class="field-label">Provider
+              <select id="provider-select">
+                <option value="mespeak">meSpeak (default)</option>
+                <option value="vozz-pt">Vozz PT (optional)</option>
+              </select>
+            </label>
+            <label class="field-label">Voice
+              <select id="voice-select"><option value="en-us">Loading voices…</option></select>
+            </label>
+            <label class="field-label">Format
+              <select id="format-select">
+                <option value="wav">WAV</option>
+                <option value="mp3">MP3</option>
+              </select>
+            </label>
+            <label class="field-label range-label">Speed
+              <span class="range-row"><input id="speed" type="range" min="80" max="300" value="175" /><output id="speed-value" for="speed">175</output></span>
+            </label>
+            <label class="field-label range-label">Pitch
+              <span class="range-row"><input id="pitch" type="range" min="0" max="99" value="50" /><output id="pitch-value" for="pitch">50</output></span>
+            </label>
+          </div>
+          <label class="check-label"><input id="optimize-checkbox" type="checkbox" checked /> Optimize text before synthesis</label>
+        </article>
+
+        <aside class="panel output-panel">
+          <div class="panel-heading">
+            <span>AUDIO OUTPUT</span>
+            <span id="cache-badge">Ready</span>
+          </div>
+          <div class="audio-art" aria-hidden="true">
+            <div class="audio-orbit"></div>
+            <span>♪</span>
+          </div>
+          <audio id="audio-player" controls></audio>
+          <a class="button button-primary download-button disabled" id="download-button" href="#" aria-disabled="true">Download audio <span aria-hidden="true">↓</span></a>
+          <div class="audio-meta">
+            <div><small>FORMAT</small><strong id="audio-format">—</strong></div>
+            <div><small>SIZE</small><strong id="audio-size">—</strong></div>
+            <div><small>DURATION</small><strong id="audio-duration">—</strong></div>
+          </div>
+          <p class="status-message" id="status-message" role="status">Choose a voice and generate your first clip.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="insights">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">02 / UNDERSTAND</p>
+          <h2>Quality &amp; token insight</h2>
+        </div>
+        <p>Deterministic checks and transparent estimates. No black-box promises.</p>
+      </div>
+
+      <div class="insight-grid">
+        <article class="insight-card">
+          <span class="insight-label">QUALITY SCORE</span>
+          <strong class="score" id="quality-score">—</strong>
+          <p id="quality-summary">Run an analysis to check clarity, repetition, and generic phrasing.</p>
+          <ul class="issue-list" id="quality-issues"></ul>
+        </article>
+        <article class="insight-card">
+          <span class="insight-label">ESTIMATED TOKENS</span>
+          <div class="token-numbers">
+            <div><small>Original</small><strong id="original-tokens">—</strong></div>
+            <div><small>Optimized</small><strong id="optimized-tokens">—</strong></div>
+            <div class="saved-number"><small>Saved</small><strong id="saved-tokens">—</strong></div>
+          </div>
+          <p>Character-based estimates for prompt planning. Provider billing may differ.</p>
+        </article>
+        <article class="insight-card">
+          <span class="insight-label">SPEECH PLAN</span>
+          <strong class="chunk-count" id="chunk-count">—</strong>
+          <p>Sentence-aware chunks with a stable instruction prefix for agent workflows.</p>
+          <pre class="optimized-preview" id="optimized-preview">Your optimized narration will appear here.</pre>
+        </article>
+      </div>
+    </section>
+
+    <section class="section creative-section" id="creative">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">03 / BUILD</p>
+          <h2>Mesh &amp; sprite workshop</h2>
+        </div>
+        <p>Original geometry from explicit data. Pixel art from direct edits. No primitive-shape shortcuts.</p>
+      </div>
+
+      <div class="creative-grid">
+        <article class="panel creative-panel" id="mesh-workspace">
+          <div class="panel-heading">
+            <span>MESH BUILDER</span>
+            <span>vertices + faces</span>
+          </div>
+          <label class="field-label" for="mesh-input">Mesh JSON</label>
+          <textarea id="mesh-input" class="code-input" spellcheck="false">{
+  "vertices": [[0, 0, 0], [1.2, 0.1, 0], [0.2, 1.1, 0.3], [0.5, 0.4, 1.4], [1.1, 0.8, -0.4]],
+  "faces": [[0, 1, 3], [1, 2, 3], [2, 0, 3], [0, 4, 1], [1, 4, 2], [2, 4, 0]]
+}</textarea>
+          <div class="creative-actions">
+            <select id="mesh-operation" aria-label="Mesh operation">
+              <option value="create">Create + inspect</option>
+              <option value="stats">Inspect only</option>
+              <option value="export_obj">Export OBJ</option>
+              <option value="export_glb">Export GLB</option>
+            </select>
+            <button class="button button-primary" id="mesh-run" type="button">Run mesh tool</button>
+          </div>
+          <canvas id="mesh-canvas" class="mesh-canvas" width="640" height="300" aria-label="Wireframe preview of the explicit mesh"></canvas>
+          <div class="artifact-row">
+            <a class="button button-secondary disabled" id="mesh-download" href="#" aria-disabled="true">Download artifact ↓</a>
+            <span class="artifact-status" id="mesh-status" role="status">Edit the JSON, then run the tool.</span>
+          </div>
+          <pre class="creative-output" id="mesh-output">The response will contain compact mesh statistics or export metadata.</pre>
+        </article>
+
+        <article class="panel creative-panel" id="sprite-workspace">
+          <div class="panel-heading">
+            <span>SPRITE PAINTER</span>
+            <span>PNG export</span>
+          </div>
+          <div class="sprite-controls">
+            <label class="field-label">Width<input id="sprite-width" type="number" min="1" max="64" value="12" /></label>
+            <label class="field-label">Height<input id="sprite-height" type="number" min="1" max="64" value="12" /></label>
+            <label class="field-label color-label">Color<input id="sprite-color" type="color" value="#b5f36a" /></label>
+          </div>
+          <p class="creative-help">Click or drag on the grid to paint. Resize to start a fresh canvas.</p>
+          <canvas id="sprite-canvas" class="sprite-canvas" width="12" height="12" aria-label="Pixel sprite painting canvas"></canvas>
+          <div class="creative-actions">
+            <button class="button button-secondary" id="sprite-clear" type="button">Clear</button>
+            <button class="button button-primary" id="sprite-run" type="button">Generate PNG</button>
+          </div>
+          <div class="artifact-row">
+            <a class="button button-secondary disabled" id="sprite-download" href="#" aria-disabled="true">Download PNG ↓</a>
+            <span class="artifact-status" id="sprite-status" role="status">Your sprite stays in this browser until you export it.</span>
+          </div>
+          <img id="sprite-preview" class="sprite-preview" alt="Generated pixel sprite preview" hidden />
+          <pre class="creative-output" id="sprite-output">PNG metadata and a stable artifact URL will appear here.</pre>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="integrations">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">04 / CONNECT</p>
+          <h2>Built for agents</h2>
+        </div>
+        <p>Use the same engine from a browser, a terminal, or an MCP client.</p>
+      </div>
+
+      <div class="integration-grid">
+        <article class="integration-card">
+          <span class="integration-tag">HTTP API</span>
+          <h3>Any AI agent</h3>
+          <p>Send JSON to synthesis, mesh, sprite, or generic agent-tool endpoints and receive compact metadata or raw files.</p>
+          <pre id="api-snippet"><code>const response = await fetch("/api/synthesize", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text: "Hello from your agent." })
+});</code></pre>
+          <button class="copy-button" type="button" data-copy-target="api-snippet">Copy example</button>
+        </article>
+        <article class="integration-card">
+          <span class="integration-tag">CLI</span>
+          <h3>Terminal workflows</h3>
+          <p>Generate audio or call mesh and sprite tools with compact JSON from the terminal.</p>
+          <pre id="cli-snippet"><code>node cli/index.js "Hello from the CLI" \
+  --voice en-us --format mp3</code></pre>
+          <button class="copy-button" type="button" data-copy-target="cli-snippet">Copy example</button>
+        </article>
+        <article class="integration-card">
+          <span class="integration-tag">MCP</span>
+          <h3>Claude Code &amp; clients</h3>
+          <p>Expose speech, mesh, sprite, and text tools over stdio with compact discovery prompts.</p>
+          <pre id="mcp-snippet"><code>{
+  "mcpServers": {
+    "voiceforge": {
+      "command": "node",
+      "args": ["mcp/server.js"]
+    }
+  }
+}</code></pre>
+          <button class="copy-button" type="button" data-copy-target="mcp-snippet">Copy example</button>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="brief">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">05 / DIRECT</p>
+          <h2>Creative brief for better output</h2>
+        </div>
+        <p>Give an AI agent a specific brief instead of a vague one-line request.</p>
+      </div>
+
+      <form class="brief-form" id="brief-form">
+        <label class="field-label">Topic<input id="brief-topic" required placeholder="e.g. focused coding sessions" /></label>
+        <label class="field-label">Audience<input id="brief-audience" value="general audience" /></label>
+        <label class="field-label">Tone<input id="brief-tone" value="clear and natural" /></label>
+        <button class="button button-primary" type="submit">Build brief</button>
+      </form>
+      <pre class="brief-output" id="brief-output">Build a brief to get a structured prompt with a hook, original insight, concrete example, and useful takeaway.</pre>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <a class="brand footer-brand" href="#top" aria-label="Back to top">
+        <span class="brand-mark" aria-hidden="true">V/</span>
+        <span class="brand-name">voice<span>forge</span><small>studio</small></span>
+      </a>
+      <p>Original application code is MIT licensed. Third-party dependencies keep their own licenses.</p>
+    </div>
+    <div class="footer-links">
+      <a href="/LICENSE" target="_blank" rel="noopener noreferrer">MIT license ↗</a>
+      <a href="/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Third-party notices ↗</a>
+      <a href="/README.md" target="_blank" rel="noopener noreferrer">Documentation ↗</a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+  <script src="creative.js"></script>
+</body>
+</html>

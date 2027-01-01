@@ -1,0 +1,348 @@
+# VoiceForge
+
+VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, and also provides original tools for explicit 3D mesh data and pixel sprites. Video generation is not part of this project.
+
+The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English.
+
+## Features
+
+### Audio and language
+
+- Local text-to-speech synthesis with no API key;
+- WAV and MP3 export;
+- Eight meSpeak voice definitions across English, Portuguese, Spanish, French, German, and Italian;
+- An optional, separately installed Apache-2.0 Vozz formant provider for Brazilian Portuguese;
+- Speed, pitch, amplitude, and provider-specific voice controls;
+- Browser audio preview and download;
+- HTTP JSON API, CLI, and MCP server for AI agents;
+- Sentence-aware text chunking;
+- Conservative filler removal and optional exact-duplicate removal;
+- Estimated token savings and prompt metrics;
+- Script quality analysis for repetition, generic phrases, filler, and sentence length;
+- Structured creative briefs for better agent prompts;
+- Content-addressed local audio cache.
+
+### Original 3D and sprite tools
+
+- Create arbitrary meshes from explicit `vertices` and `faces`; there are no ready-made cube, sphere, cylinder, or other primitive presets;
+- Build quad grids from agent-supplied points;
+- Translate, rotate, and scale meshes;
+- Inspect vertex counts, triangle counts, bounds, and degenerate faces;
+- Export Wavefront OBJ and binary glTF 2.0 (GLB);
+- Create pixel sprites from hex colors, flat RGBA values, or palette indices;
+- Draw lines and rectangles, flood fill, scale, flip, and rotate sprites;
+- Combine frames into a PNG sprite sheet with frame metadata;
+- Paint directly in the browser workshop and download PNG files.
+
+### Agent workflows
+
+- Sixteen MCP tools covering audio, mesh, sprites, text optimization, quality checks, tool discovery, and compact agent prompts;
+- A generic creative-tools CLI for calling any registered tool with JSON;
+- Compact tool prompts that avoid repeatedly sending full schemas;
+- Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
+- Reusable JSON recipes and Claude Code skills under `recipes/` and `.claude/skills/`;
+- Responsive dark and light themes and automated tests.
+
+## Quick start
+
+Requirements: Node.js 20 or newer.
+
+```bash
+npm install
+npm start
+```
+
+The server listens on `0.0.0.0:8000`. Open the VoiceForge preview in the workspace or visit the address shown in the terminal.
+
+Run the tests:
+
+```bash
+npm test
+```
+
+The browser studio contains four workspaces:
+
+1. **Voice workspace:** write, optimize, preview, and download narration;
+2. **Quality & token insight:** inspect deterministic quality and estimated token metrics;
+3. **Mesh & sprite workshop:** edit explicit mesh JSON, drag the wireframe, paint pixels, and export artifacts;
+4. **Creative brief:** build a structured prompt for another agent.
+
+## Audio CLI
+
+Generate WAV audio from an argument:
+
+```bash
+node cli/index.js "Hello from VoiceForge" --voice en-us --format wav
+```
+
+Generate MP3 audio from a text file:
+
+```bash
+node cli/index.js --input script.txt --format mp3 --output output/narration.mp3
+```
+
+Read text from standard input and write audio binary to standard output:
+
+```bash
+printf "Hello from a pipe" | node cli/index.js --stdout --format wav > output/pipe.wav
+```
+
+List available voices:
+
+```bash
+node cli/index.js --list-voices
+```
+
+Use `node cli/index.js --help` for all options. The default provider is `mespeak`; see the optional provider section below for `vozz-pt`.
+
+## Creative-tools CLI
+
+List registered mesh, sprite, and language tools:
+
+```bash
+node cli/tools.js tools
+node cli/tools.js tools --category sprites
+node cli/tools.js prompt --category 3d
+```
+
+Call a tool with a compact JSON argument:
+
+```bash
+node cli/tools.js call mesh.create '{"vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]]}'
+```
+
+Export an explicit mesh as GLB:
+
+```bash
+node cli/tools.js call mesh.export_glb '{"vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]]}' --output output/custom.glb
+```
+
+Create a PNG sprite:
+
+```bash
+node cli/tools.js call sprite.create '{"width":8,"height":8,"color":"#b5f36a"}' --output output/pixel.png
+```
+
+The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
+
+## HTTP API
+
+### Health, providers, and voices
+
+```text
+GET /api/health
+GET /api/providers
+GET /api/voices
+GET /api/voices?provider=vozz-pt
+```
+
+`/api/providers` describes the default provider and the optional Apache-2.0 provider without loading either engine.
+
+### Optimize and analyze text
+
+```bash
+curl -X POST http://localhost:8000/api/optimize \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Well, this is a test. Um, this is a test."}'
+```
+
+The response includes optimized speech text, sentence-aware chunks, estimated token metrics, and a quality report.
+
+### Synthesize audio
+
+```bash
+curl -X POST http://localhost:8000/api/synthesize \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Hello from an AI agent.","voice":"en-us","format":"mp3"}'
+```
+
+The JSON response contains an audio URL, download URL, file size, duration, cache status, provider, speech plan, and quality report.
+
+For raw audio bytes, use `?raw=1` or send an `Accept: audio/*` header:
+
+```bash
+curl -X POST 'http://localhost:8000/api/synthesize?raw=1' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: audio/wav' \
+  -d '{"text":"Raw audio response.","format":"wav"}' \
+  --output output/raw.wav
+```
+
+Download a generated audio file:
+
+```text
+GET /api/audio/<filename>
+GET /api/audio/<filename>?download=1
+```
+
+### Mesh tools
+
+Create and inspect an arbitrary mesh:
+
+```bash
+curl -X POST http://localhost:8000/api/mesh \
+  -H 'Content-Type: application/json' \
+  -d '{"operation":"create","vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]]}'
+```
+
+Export GLB directly from the same explicit data:
+
+```bash
+curl -X POST http://localhost:8000/api/mesh \
+  -H 'Content-Type: application/json' \
+  -d '{"operation":"export_glb","vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]]}' \
+  --output output/response.json
+```
+
+Add `?raw=1` to receive the GLB bytes instead of JSON. The JSON response also includes a stable `/api/artifacts/<filename>` URL. Other operations are `stats`, `transform`, and `export_obj`.
+
+### Sprite tools
+
+Create a sprite from rows of hex colors:
+
+```bash
+curl -X POST http://localhost:8000/api/sprite \
+  -H 'Content-Type: application/json' \
+  -d '{"width":2,"height":2,"pixels":[["#ff0000","#00ff00"],["#0000ff","#ffffff"]]}'
+```
+
+Create a sprite sheet:
+
+```bash
+curl -X POST http://localhost:8000/api/sprite/sheet \
+  -H 'Content-Type: application/json' \
+  -d '{"sprites":[{"width":1,"height":1,"color":"#ff0000"},{"width":1,"height":1,"color":"#00ff00"}],"columns":2}'
+```
+
+Add `?raw=1` or send `Accept: image/png` for PNG bytes. JSON responses include dimensions, frame metadata when applicable, byte count, and an artifact URL.
+
+### Generic agent tool calls
+
+Discover tools without loading every schema:
+
+```text
+GET /api/tools?category=3d&compact=1
+GET /api/tools/prompt?category=sprites
+```
+
+Omit `compact=1` to include full input schemas. The MCP `list_agent_tools` tool always returns compact summaries.
+
+Call any registered tool through one endpoint:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"mesh.stats","arguments":{"vertices":[[0,0,0],[1,0,0],[0,1,0]],"faces":[[0,1,2]]}}'
+```
+
+Use `includeData: true` only when a caller explicitly needs base64 in JSON. For sprite chaining, use `includePixels: true` to receive updated hex pixel rows; otherwise use the returned artifact URL or local path.
+
+### Creative brief
+
+```bash
+curl -X POST http://localhost:8000/api/brief \
+  -H 'Content-Type: application/json' \
+  -d '{"topic":"focused coding sessions","audience":"developers","tone":"clear and natural"}'
+```
+
+## MCP server
+
+Start the stdio server:
+
+```bash
+npm run mcp
+```
+
+Example client configuration:
+
+```json
+{
+  "mcpServers": {
+    "voiceforge": {
+      "command": "node",
+      "args": ["/absolute/path/to/voiceforge/mcp/server.js"]
+    }
+  }
+}
+```
+
+The server exposes:
+
+- `synthesize_speech`, `optimize_speech_text`, and `list_voices` for narration;
+- `mesh.create`, `mesh.grid`, `mesh.transform`, `mesh.stats`, `mesh.export_obj`, and `mesh.export_glb`;
+- `sprite.create`, `sprite.operations`, and `sprite.sheet`;
+- `text.optimize` and `text.quality`;
+- `list_agent_tools` and `get_agent_prompt` for compact discovery.
+
+Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
+
+## Token-efficient workflow
+
+The project uses a **selective context + chunked planning + stable cache prefix** approach:
+
+1. Let the AI agent write the final narration once.
+2. Send only that final text to the speech engine, not the full conversation or codebase.
+3. Normalize whitespace and optionally remove conservative filler words.
+4. Split long narration into sentence-aware chunks.
+5. Reuse a stable instruction prefix so agents can process chunks without repeatedly sending unrelated context.
+6. Cache generated audio using a hash of the speech text, provider, voice settings, and format.
+
+For creative tools, discover only the relevant category and return compact JSON plus artifact references. Do not send full schemas or base64 through the model context unless necessary.
+
+Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output.
+
+## Content quality
+
+The quality module checks for very short scripts, overly long sentences, repetitive wording, generic phrases, and filler words.
+
+The creative brief endpoint returns a structured agent prompt with a specific hook, original insight, concrete example, and useful takeaway. It does not claim to make generic text automatically brilliant. Give the agent concrete details and review the output before synthesis.
+
+See [PROMPTS.md](PROMPTS.md) for a reusable high-quality narration prompt and `.claude/skills/` for executable-tool skills.
+
+## Optional Apache-2.0 speech provider
+
+The default `mespeak` engine is GPL-licensed. An optional local alternative is available through the Vozz formant synthesizer:
+
+```bash
+npm install --ignore-scripts --no-save --package-lock=false @pedrobef/vozz@0.3.0
+node cli/index.js "Portuguese narration text" --provider vozz-pt --voice clara --format wav
+```
+
+The adapter supports `clara`, `bruno`, and `grave`, Brazilian Portuguese text, and WAV or MP3 output through the existing audio pipeline. Replace the English placeholder in the command with the narration you want to speak. The `--ignore-scripts` flag is intentional: it avoids the package's unrelated neural ONNX installer, which attempted a GPU download in this environment. Only the pure-JavaScript formant synthesizer is used; neural Piper/Kokoro models are not bundled or claimed as tested.
+
+This provider is not installed by the main `npm install`, is Portuguese-only, and does not replace the eight multilingual meSpeak voices. If it is not installed, requests fail with an explicit setup message rather than silently falling back.
+
+## Licenses and compliance
+
+Original VoiceForge application code is distributed under the MIT license in `LICENSE`.
+
+Third-party dependencies retain their own licenses:
+
+- `mespeak` 2.0.2 — GPL; see `THIRD_PARTY_NOTICES.md` and `licenses/mespeak-GPL-3.0.txt`;
+- `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`.
+
+**The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
+
+VoiceForge does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
+
+## Project structure
+
+```text
+server/       HTTP server, audio providers, mesh/sprite engines, planning, and shared tools
+cli/          Narration CLI and generic creative-tools CLI
+mcp/          Model Context Protocol stdio server
+recipes/      Compact explicit mesh and sprite inputs
+.claude/      Claude Code skills for narration, mesh, and sprites
+public files  index.html, styles.css, script.js, creative.js, and favicon.svg
+tests/        Node test runner tests
+licenses/     Third-party license texts
+```
+
+## Limitations
+
+- The included speech engines are synthetic, not a voice cloning service.
+- The optional Vozz provider is Brazilian Portuguese only and is not neural.
+- MP3 encoding currently uses the included JavaScript dependency; FFmpeg is not required.
+- GLB export triangulates polygon faces with a fan and does not attempt automatic repair of invalid geometry.
+- Long or complex scripts may need editing for natural pronunciation.
+- Token metrics are estimates and should be verified with the provider you use.
