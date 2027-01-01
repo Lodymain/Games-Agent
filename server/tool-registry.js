@@ -1,4 +1,5 @@
 import { estimateTokens } from "./token-budget.js";
+import { WEB_TOOL_REGISTRY } from "./web-tool-registry.js";
 
 const meshSchema = {
   type: "object",
@@ -165,6 +166,7 @@ export const TOOL_REGISTRY = [
     description: "Check narration clarity, repetition, generic phrases, and sentence length.",
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
   },
+  ...WEB_TOOL_REGISTRY,
 ];
 
 export function listToolRegistry(category) {

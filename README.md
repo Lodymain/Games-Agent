@@ -1,8 +1,8 @@
 # VoiceForge
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, and also provides original tools for explicit 3D mesh data and pixel sprites. Video generation is not part of this project.
+VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, and offers authorized web navigation with compact, token-aware extraction. Video generation is not part of this project.
 
-The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English.
+The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration and web planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English.
 
 ## Features
 
@@ -34,18 +34,27 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 - Combine frames into a PNG sprite sheet with frame metadata;
 - Paint directly in the browser workshop and download PNG files.
 
+### Authorized web tools
+
+- `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` are available through the shared agent-tool registry;
+- HTTP(S) navigation keeps cookies only in an expiring in-memory session; raw HTML and cookies are not returned, and known submitted values/passwords are redacted from the payload;
+- Server-rendered POST login forms preserve hidden fields such as CSRF tokens and read passwords from a runtime environment variable;
+- Compact extraction removes scripts/styles, deduplicates links, limits metadata, and reports estimated token savings plus review warnings;
+- Sensitive URL query values are redacted in returned URLs and links;
+- Only use sites and accounts you own or are authorized to access. CAPTCHA/2FA bypass and JavaScript-only rendering are not claimed; use a reviewed browser adapter for those cases.
+
 ### Agent workflows
 
-- Sixteen MCP tools covering audio, mesh, sprites, text optimization, quality checks, tool discovery, and compact agent prompts;
+- Twenty-two MCP tools covering audio, mesh, sprites, language, authorized web workflows, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
-- Compact tool prompts that avoid repeatedly sending full schemas;
+- Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
 - Reusable JSON recipes and Claude Code skills under `recipes/` and `.claude/skills/`;
 - Responsive dark and light themes and automated tests.
 
 ## Quick start
 
-Requirements: Node.js 20 or newer.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release).
 
 ```bash
 npm install
@@ -97,11 +106,12 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, and language tools:
+List registered mesh, sprite, language, and web tools:
 
 ```bash
 node cli/tools.js tools
 node cli/tools.js tools --category sprites
+node cli/tools.js tools --category web
 node cli/tools.js prompt --category 3d
 ```
 
@@ -123,7 +133,13 @@ Create a PNG sprite:
 node cli/tools.js call sprite.create '{"width":8,"height":8,"color":"#b5f36a"}' --output output/pixel.png
 ```
 
-The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
+Extract a public page once without retaining a session:
+
+```bash
+node cli/tools.js call web.extract '{"url":"https://example.com","maxTokens":800}'
+```
+
+For a multi-step login session, use the MCP or HTTP server so the in-memory session ID remains available between calls. `web.login` also accepts `url` for a one-shot CLI request. The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
 
 ## HTTP API
 
@@ -237,6 +253,34 @@ curl -X POST http://localhost:8000/api/tools/call \
 
 Use `includeData: true` only when a caller explicitly needs base64 in JSON. For sprite chaining, use `includePixels: true` to receive updated hex pixel rows; otherwise use the returned artifact URL or local path.
 
+### Authorized web tools
+
+Discover the compact web category without loading every schema:
+
+```text
+GET /api/tools?category=web&compact=1
+```
+
+Navigate and extract a page through the generic tool endpoint:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"web.navigate","arguments":{"url":"https://example.com","maxTokens":800}}'
+```
+
+The response contains a `sessionId`, compact text, links, form metadata, token metrics, and quality warnings. Use that ID with `web.click`, `web.submit`, `web.extract`, or `web.close`. Sessions and cookies expire after 30 minutes in memory and are never written to disk.
+
+For an authorized server-rendered login, set the password in the **server process environment**, not in the HTTP request:
+
+```bash
+export VOICEFORGE_WEB_PASSWORD_SITE='replace-with-a-runtime-secret'
+```
+
+Then call `web.login` with `passwordEnv: "VOICEFORGE_WEB_PASSWORD_SITE"`, `username`, `authorized: true`, and the current `sessionId`. Hidden form fields are submitted internally; known passwords and submitted values are redacted from the response. Review any remote page content before sharing it. `followupUrl` can be used to verify a protected page; a successful HTTP response is not proof that authentication succeeded.
+
+Only use this with sites and accounts you are authorized to access. The tool does not bypass CAPTCHA, 2FA, or JavaScript-only authentication. Local/private addresses require an explicit `allowPrivateNetwork: true` and are intended for local tests.
+
 ### Creative brief
 
 ```bash
@@ -272,7 +316,8 @@ The server exposes:
 - `mesh.create`, `mesh.grid`, `mesh.transform`, `mesh.stats`, `mesh.export_obj`, and `mesh.export_glb`;
 - `sprite.create`, `sprite.operations`, and `sprite.sheet`;
 - `text.optimize` and `text.quality`;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery.
+- `web.navigate`, `web.extract`, `web.click`, `web.submit`, `web.login`, and `web.close` for authorized compact web workflows;
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, and `web`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -289,7 +334,9 @@ The project uses a **selective context + chunked planning + stable cache prefix*
 
 For creative tools, discover only the relevant category and return compact JSON plus artifact references. Do not send full schemas or base64 through the model context unless necessary.
 
-Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output.
+For web research, fetch once and return extracted text plus only the links/forms needed for the next action. The web tools remove non-content elements, collapse whitespace, deduplicate links, cap metadata, and mark truncation instead of silently losing content. `maxTokens` budgets extracted text; metadata is additional. Review the `quality.warnings` field before using the result in a project.
+
+Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output. Compact context is a way to preserve useful detail with less noise, not a substitute for reviewing sources.
 
 ## Content quality
 
@@ -319,7 +366,8 @@ Original VoiceForge application code is distributed under the MIT license in `LI
 Third-party dependencies retain their own licenses:
 
 - `mespeak` 2.0.2 — GPL; see `THIRD_PARTY_NOTICES.md` and `licenses/mespeak-GPL-3.0.txt`;
-- `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`.
+- `@breezystack/lamejs` 1.2.7 — LGPL-3.0; see `THIRD_PARTY_NOTICES.md` and the files in `licenses/`;
+- `node-html-parser` 9.1.0 — MIT; see `THIRD_PARTY_NOTICES.md` and `licenses/node-html-parser-MIT.txt`. Its transitive dependencies retain their own licenses.
 
 **The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
@@ -328,7 +376,7 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, authorized web tools, planning, and shared tools
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
 recipes/      Compact explicit mesh and sprite inputs
@@ -345,4 +393,6 @@ licenses/     Third-party license texts
 - MP3 encoding currently uses the included JavaScript dependency; FFmpeg is not required.
 - GLB export triangulates polygon faces with a fan and does not attempt automatic repair of invalid geometry.
 - Long or complex scripts may need editing for natural pronunciation.
+- Web tools support HTTP(S) and server-rendered forms, not a full JavaScript browser. JavaScript-only pages, CAPTCHA, and 2FA require a separate reviewed integration and user completion.
+- Web sessions are in memory only; closing a session does not log out the remote site. Keep session IDs private and use a trusted local/server deployment.
 - Token metrics are estimates and should be verified with the provider you use.

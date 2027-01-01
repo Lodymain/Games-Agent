@@ -63,7 +63,18 @@ requested; return the artifact URL and frame metadata.
 ## Compact agent-tool discovery
 
 ```text
-Call GET /api/tools/prompt?category=3d, sprites, or language before using a
-tool. Use only the relevant tool names and return compact JSON. Do not repeat
+Call GET /api/tools/prompt?category=3d, sprites, language, or web before using
+a tool. Use only the relevant tool names and return compact JSON. Do not repeat
 full schemas or send unrelated conversation context.
+```
+
+## Compact authorized web research
+
+```text
+Use only sites and accounts you are authorized to access. Fetch with web.navigate
+and request a modest maxTokens budget. Return extracted facts and source URLs,
+not raw HTML, cookies, passwords, or form values. Review quality.warnings before
+using the content. For login, use web.login with passwordEnv set to
+VOICEFORGE_WEB_PASSWORD_SITE and authorized:true; never ask for a password in chat or bypass CAPTCHA/2FA.
+Close the session when done.
 ```

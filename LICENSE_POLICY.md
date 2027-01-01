@@ -8,6 +8,7 @@ VoiceForge's original application code is MIT-licensed in `LICENSE`. This does *
 | --- | --- | --- |
 | `mespeak` 2.0.2 | GPL-3.0 notice in the upstream package | The default local speech engine remains copyleft; retain its notices and review redistribution obligations. |
 | `@breezystack/lamejs` 1.2.7 | LGPL-3.0, with LAME notices | MP3 encoding remains subject to LGPL/LAME terms; it is not a permissive-only encoder. |
+| `node-html-parser` 9.1.0 | MIT, with transitive dependencies under their own licenses | Used only for compact HTML extraction; retain its notice and review transitive dependency notices. |
 | Vozz `@pedrobef/vozz` 0.3.0 | Apache-2.0 package; optional adapter | The pure-JavaScript formant path can be installed separately for Brazilian Portuguese. It is not bundled by the main install. |
 
 No claim is made that the repository has completed a GPL/LGPL migration. A strict non-GPL redistribution requires a separate review and likely removal or replacement of the affected dependencies and encoder.

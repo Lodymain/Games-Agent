@@ -24,6 +24,15 @@ The upstream package describes its code as GNU GPL. Confirm the upstream license
 - Use in VoiceForge: local MP3 encoding of generated PCM audio.
 - License texts: `licenses/lamejs-LGPL-3.0.txt` and `licenses/lamejs-LAME-LICENSE.txt`.
 
+## node-html-parser 9.1.0
+
+- Package: `node-html-parser`
+- Source: https://github.com/taoqf/node-html-parser
+- Declared license: MIT
+- Use in VoiceForge: parsing HTML for compact, token-aware text, link, and form extraction in `server/web-content.js`.
+- License text: `licenses/node-html-parser-MIT.txt`.
+- Transitive dependencies retain their own licenses and notices; see `package-lock.json` for the installed dependency tree.
+
 ## Optional @pedrobef/vozz 0.3.0 adapter
 
 - Package: `@pedrobef/vozz`

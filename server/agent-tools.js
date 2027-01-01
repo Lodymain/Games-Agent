@@ -24,6 +24,7 @@ import {
 } from "./sprite.js";
 import { createSpeechPlan } from "./token-budget.js";
 import { analyzeScript } from "./script-quality.js";
+import { executeWebTool } from "./web.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_DIR = path.join(ROOT, "output");
@@ -159,6 +160,9 @@ function meshPayload(mesh, extra = {}) {
  */
 export async function executeAgentTool(name, arguments_ = {}) {
   const args = requireObject(arguments_, "arguments");
+  if (typeof name === "string" && name.startsWith("web.")) {
+    return { payload: await executeWebTool(name, args), binary: null, mimeType: null };
+  }
   let mesh;
   let sprite;
   let payload;
