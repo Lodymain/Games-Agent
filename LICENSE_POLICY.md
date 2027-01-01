@@ -2,7 +2,7 @@
 
 ## Current distribution status
 
-XZARVON's original application code is MIT-licensed in `LICENSE`. This does **not** make the complete dependency tree permissive.
+XZARVON's original application code is licensed under **GNU GPL version 3 only** (`GPL-3.0-only`) in `LICENSE`. This does **not** relicense third-party dependencies or make the complete dependency tree permissive.
 
 | Component | Current status | Consequence |
 | --- | --- | --- |
@@ -14,11 +14,11 @@ XZARVON's original application code is MIT-licensed in `LICENSE`. This does **no
 | `pg-mem` 3.0.14, `@types/pg` 8.15.6, `@types/node` 22.19.1 | MIT, development-only | Used for local tests and declarations; they are not runtime database servers. |
 | Vozz `@pedrobef/vozz` 0.3.0 | Apache-2.0 package; optional adapter | The pure-JavaScript formant path can be installed separately for Brazilian Portuguese. It is not bundled by the main install. |
 
-No claim is made that the repository has completed a GPL/LGPL migration. A strict non-GPL redistribution requires a separate review and likely removal or replacement of the affected dependencies and encoder.
+The original code has been migrated to GPL-3.0-only. This is not a claim that every component is GPL-licensed, nor a permissive-only migration. GPL dependencies do not automatically relicense the original code, but combined distribution can trigger copyleft and source-availability obligations. A strict non-GPL redistribution requires a separate review and likely removal or replacement of the affected dependencies and encoder.
 
 ## Decision for this PR
 
-For this distribution, retain the current GPL/LGPL dependencies and their notices rather than claiming a permissive-only migration. Vozz remains an optional, separately installed Apache-2.0 provider. Any future non-GPL redistribution requires a separate dependency and asset review.
+For this distribution, the original code is GPL-3.0-only while the current GPL/LGPL dependencies and their notices are retained. Vozz remains an optional, separately installed Apache-2.0 provider. Any non-GPL redistribution requires a separate dependency and asset review; the original-code license does not change third-party terms.
 
 ## Optional Vozz adapter
 
@@ -51,7 +51,7 @@ These are research notes, not claims that a candidate is safe for every use:
 
 1. Identify every bundled dependency and any separately installed optional provider.
 2. Keep upstream copyright, license, and attribution notices with the distributed files.
-3. Record modifications and do not imply that third-party works are MIT-licensed by XZARVON.
+3. Record modifications and do not imply that third-party works are relicensed by XZARVON.
 4. Review source-offer and relinking obligations for GPL/LGPL components before combining or redistributing them.
 5. Review model-weight and dataset licenses separately from software licenses.
 6. If strict permissive licensing is a requirement, remove or replace the GPL/LGPL path and validate the replacement's complete dependency and asset notices.

@@ -8,6 +8,8 @@ Os requisitos e decisões das fases anteriores são preservados em [ROADMAP-ANNE
 
 ## Limites desta fase
 
+- O servidor HTTP escuta `127.0.0.1:8000` por omissão. `HOST=0.0.0.0` é um override explícito para preview/remoto e não acrescenta autenticação; exposição remota deve usar uma camada de autenticação/proxy revisada.
+
 - Apenas capacidades locais determinísticas foram adicionadas, sem modelo generativo e sem execução autónoma de código fornecido.
 - `DataForge` aceita JSON, JSONL/NDJSON, CSV/TSV, XML, um subconjunto de YAML e texto fornecido. Não processa PDF/DOCX/XLSX. XML bloqueia DOCTYPE/ENTITIES; YAML não suporta âncoras, tags ou escalares de bloco. A leitura opcional de ficheiros é feita apenas pelo adaptador de workspace confinado, com limites de tamanho e caminhos;
 - O workspace requer `XZARVON_WORKSPACE_DIR` num diretório confiado pelo operador. Sem essa configuração, as seis tools `files` originais devolvem um payload `disabled:true`; os novos tools com acesso físico ao workspace aplicam o mesmo confinement. Travessias, caminhos sensíveis, symlinks que escapam e ficheiros fora dos limites são recusados; `file.watcher` é uma operação instantânea (one-shot), sem daemon;
@@ -106,7 +108,7 @@ Foram executadas através do dispatcher, sem rede e sem escrita física:
 
 - `tool.budget {action:"measure",maxTokens:100000}` sobre o catálogo atual: **120 tools**, **50 returned**, **17.019 tokens estimados**, **82.981 restantes**, `withinBudget:true`, `truncated:true`.
 - `tool.budget {action:"profiles"}`: `core` 37 tools/5.887 tokens (limite 12.000); `dev` 29/3.478 (16.000); `dados` 27/2.965 (20.000); `criativo` 20/3.227 (24.000); `seguro` 39/6.130 (32.000).
-- `savings.report {action:"measure"}` com o conteúdo real de `package.json` (865 caracteres) antes e `text.optimize(...).plan.speechText` depois (781 caracteres): **216 tokens originais**, **196 otimizados**, **20 tokens poupados (9%)**.
+- `savings.report {action:"measure"}` com o conteúdo real de `package.json` (874 caracteres) antes e `text.optimize(...).plan.speechText` depois (791 caracteres): **219 tokens originais**, **198 otimizados**, **21 tokens poupados (10%)**.
 
 Estes números são medições determinísticas por caracteres, não faturação nem promessa de poupança para outro provider/modelo.
 

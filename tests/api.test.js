@@ -1,6 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createXZARVONServer } from "../server/index.js";
+import { readFile } from "node:fs/promises";
+import { createXZARVONServer, getServerConfig } from "../server/index.js";
+
+test("server binds to loopback by default and requires an explicit remote-host override", () => {
+  assert.deepEqual(getServerConfig({}), { host: "127.0.0.1", port: 8000 });
+  assert.deepEqual(getServerConfig({ HOST: "0.0.0.0", PORT: "9000" }), { host: "0.0.0.0", port: 9000 });
+  assert.deepEqual(getServerConfig({ HOST: "", PORT: "" }), { host: "127.0.0.1", port: 8000 });
+});
+
+test("project license metadata and notices consistently use GPL-3.0-only", async () => {
+  const readJson = async (name) => JSON.parse(await readFile(new URL(`../${name}`, import.meta.url), "utf8"));
+  const pkg = await readJson("package.json");
+  const lock = await readJson("package-lock.json");
+  const license = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
+  const notices = await readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
+  assert.equal(pkg.license, "GPL-3.0-only");
+  assert.equal(lock.packages[""].license, "GPL-3.0-only");
+  assert.match(license, /GNU GENERAL PUBLIC LICENSE/);
+  assert.match(license, /version 3 of the License only/);
+  assert.match(notices, /GPL-3.0-only/);
+  assert.match(notices, /dependencies are separate third-party works and retain their own licenses/);
+});
 
 test("HTTP API serves health, optimization, and audio", async (context) => {
   const server = createXZARVONServer();

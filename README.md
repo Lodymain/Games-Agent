@@ -202,7 +202,7 @@ npm install
 npm start
 ```
 
-The server listens on `0.0.0.0:8000`. Open the XZARVON preview in the workspace or visit the address shown in the terminal.
+The server listens on `127.0.0.1:8000` by default, so it is not remotely exposed unless the operator explicitly sets `HOST=0.0.0.0` (or another host). Open the XZARVON preview in the workspace or visit the address shown in the terminal. Loopback does not add authentication; remote exposure should only be enabled behind a reviewed authentication/proxy layer.
 
 Run the tests:
 
@@ -587,7 +587,7 @@ This provider is not installed by the main `npm install`, is Portuguese-only, an
 
 ## Licenses and compliance
 
-Original XZARVON application code is distributed under the MIT license in `LICENSE`.
+Original XZARVON application code is distributed under **GNU General Public License version 3 only** (`GPL-3.0-only`) in `LICENSE`.
 
 Third-party dependencies retain their own licenses:
 
@@ -597,7 +597,7 @@ Third-party dependencies retain their own licenses:
 - `typescript` 5.9.3 — Apache-2.0; see `THIRD_PARTY_NOTICES.md` and `licenses/typescript-Apache-2.0.txt`;
 - `pg` 8.23.1, `tsx` 4.23.18, and development-only `pg-mem` 3.0.14 / `@types/*` — MIT; see `THIRD_PARTY_NOTICES.md` and the corresponding files in `licenses/`.
 
-**The repository is not currently a permissive-only or non-copyleft distribution.** The optional Vozz adapter is Apache-2.0, but its package is installed separately and is not part of the main dependency set. No GPL/LGPL migration has been completed. If you need a strictly non-GPL redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
+**The original application code is GPL-3.0-only; third-party dependencies are not relicensed by XZARVON.** The combined distribution still contains GPL, LGPL, Apache-2.0, and MIT components, each with its own notices and obligations. GPL dependencies do not automatically relicense the original code, but combining or redistributing software can trigger copyleft and source-availability obligations that require review. The optional Vozz adapter is Apache-2.0 and is installed separately. If you need a strictly non-GPL or permissive-only redistribution, review or remove the affected dependencies and select a reviewed MP3 encoder; do not rely on the package name alone as a license determination.
 
 XZARVON does not relicense third-party works. If you redistribute a combined package, comply with the applicable copyright notices, license texts, modification notices, and source-availability requirements. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE_POLICY.md](LICENSE_POLICY.md).
 

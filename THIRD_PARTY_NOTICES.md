@@ -1,6 +1,6 @@
 # Third-party notices
 
-XZARVON original application code is provided under the MIT license in `LICENSE`.
+XZARVON original application code is provided under **GNU GPL version 3 only** (`GPL-3.0-only`) in `LICENSE`.
 The following npm dependencies are separate third-party works and retain their own licenses.
 
 ## mespeak 2.0.2
