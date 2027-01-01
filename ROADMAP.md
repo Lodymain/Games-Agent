@@ -5,7 +5,9 @@ This document records the complete requested roadmap without treating planned ca
 ## Runtime and safety decisions for this phase
 
 - The existing Node.js application and its TypeScript compiler API are used for JavaScript/TypeScript static parsing. The PostgreSQL adapter is also implemented in TypeScript with `pg` and `tsx`, and passes `tsc --noEmit` plus `pg-mem` tests.
-- Python 3 is used by the isolated static Python AST helper and the in-memory SQLite bridge. Submitted Python source for AST analysis is not executed; SQLite SQL runs only against `:memory:` with file/extension escape operations blocked.
+- Python 3 is used by the isolated static Python AST helper, the in-memory SQLite bridge, and the persistent memory bridge. Submitted Python source for AST analysis is not executed; `db.sqlite` SQL runs only against `:memory:` with file/extension escape operations blocked.
+- Phase-two memory and knowledge tools use a separate SQLite file, defaulting to `output/xzarvon/memory.sqlite`; the trusted runtime can override it with `XZARVON_MEMORY_DB`. Tool arguments cannot supply database paths or connection strings. This persistence is separate from the isolated `db.sqlite` adapter.
+- Memory search and knowledge extraction are deterministic local heuristics. They do not call an embedding model, generative model, or network service; extraction accepts supplied text/HTML rather than fetching URLs itself.
 - A dependency-free Rust crate and `code.rust_metrics` adapter have been added. Cargo is not installed in this environment and the official download host is unreachable, so Rust compilation remains unverified until Cargo or `XZARVON_RUST_BIN` is available.
 - PostgreSQL requires `authorized:true` and runtime-only `XZARVON_POSTGRES_URL`; no connection string is accepted in tool arguments. Queries are read-only by default and writes require explicit `allowWrite:true`.
 - No general CodeRunner, autonomous browser control, local-file search, scheduler, webhook executor, or arbitrary code-generation tool is activated by this phase.
@@ -20,7 +22,7 @@ Legend: **Implemented** = available and tested; **Partial** = related functional
 | --- | --- | --- |
 | SmartContext | Implemented | `context.smart_context`; extractive importance heuristics with review warnings. |
 | DiffAnswer | Implemented | `context.diff_answer`; line-based changed hunks, capped for large documents. |
-| ContextRecall | Partial | `context.recall` searches fragments supplied by the caller; no persistent memory or embeddings. |
+| ContextRecall | Partial | `context.recall` searches fragments supplied by the caller; `memory.search` adds persistent heuristic search, but neither provides embeddings. |
 | ToolRouter | Partial | `context.tool_router` ranks supplied descriptions and never executes the selected tool. |
 | JSONShrink | Implemented | `context.json_shrink`; optional empty-value removal and key sorting. |
 | TokenProfiler | Implemented | `context.token_profiler`; estimates and heuristic redundancy suggestions. |
@@ -37,13 +39,15 @@ Legend: **Implemented** = available and tested; **Partial** = related functional
 
 | Requested capability | Current status | Implementation / limitation |
 | --- | --- | --- |
-| MemoryVault | Pending | Persistent external memory, encryption, retention, and access controls are not implemented. |
-| KnowledgeGraph | Pending | Entity/relation graph storage and traversal are not implemented. |
-| KnowledgeExtractor | Pending | Document/conversation/web knowledge extraction is not implemented as a general tool. |
-| MemorySearch | Pending | Keyword search over supplied fragments exists as `context.recall`; persistent semantic search does not. |
-| MemoryUpdater | Pending | Memory update without duplication is not implemented. |
-| MemoryCleaner | Pending | Retention, pruning, and irrelevance cleaning are not implemented. |
-| StateSnapshot | Pending | Resumable task-state snapshots are not implemented. |
+| MemoryVault | Implemented | `memory.vault` persists memories in SQLite with deduplication, compact list results, deletion, and optional namespace scoping. Encryption and identity-based access control remain pending; opaque IDs are not an authorization system. |
+| KnowledgeGraph | Implemented | `knowledge.graph` stores entities/relations, upserts graphs, queries neighborhoods/search, and deletes entities. Extraction is heuristic, not model-based knowledge inference. |
+| KnowledgeExtractor | Implemented | `knowledge.extract` extracts supplied documents, conversations, and HTML without network requests. It is not a general PDF/DOCX parser or generative extractor. |
+| MemorySearch | Implemented | `memory.search` searches persistent memories with local keyword, synonym, and vector-like heuristic scoring; no external embedding model is used. |
+| MemoryUpdater | Implemented | `memory.update` updates text/metadata, merges metadata, and guards against exact duplicates. |
+| MemoryCleaner | Implemented | `memory.clean` reports duplicate, old, archived, and non-positive-importance candidates; deletion requires `apply:true` and `confirmed:true`. Automatic retention policies remain pending. |
+| StateSnapshot | Implemented | `memory.snapshot` saves versioned JSON task state, retrieves latest/historical versions, lists, and deletes snapshots. Automatic workflow checkpointing remains pending. |
+
+Phase-two core tools are implemented and tested. Vault encryption, authenticated multi-tenant access control, generative extraction, real PostgreSQL-backed memory storage, and automatic retention/workflow policies are not claimed as complete.
 
 ## 3. AI superpowers and external capabilities
 
@@ -101,7 +105,7 @@ Legend: **Implemented** = available and tested; **Partial** = related functional
 | --- | --- | --- |
 | DataForge | Pending | CSV/JSON/XML/YAML transformation is not implemented. |
 | DataDeduplicator | Pending | Large-record deduplication is not implemented; context deduplication is a separate small-text utility. |
-| SQLiteManager | Partial | `db.sqlite` implements isolated in-memory create/insert/query operations through Python. File-backed databases, persistence, backups, and general administration remain pending. |
+| SQLiteManager | Partial | `db.sqlite` implements isolated in-memory create/insert/query operations through Python. The separate `memory.vault` bridge provides file-backed persistent memory; general file-backed database administration, backups, and a full SQLite manager remain pending. |
 | PostgreSQLManager | Partial | `db.postgres` implements authorized TypeScript/`pg` queries with runtime-only configuration and read-only defaults. A live external server was not available for integration testing; `pg-mem` tests cover the adapter. |
 | ConfigManager | Pending | Project configuration management is not implemented. |
 | CacheInspector | Pending | A general cache inspector is not implemented; the audio cache is internal. |
@@ -179,7 +183,7 @@ Legend: **Implemented** = available and tested; **Partial** = related functional
 9. Avoid unnecessary calls.
 10. Control token consumption.
 
-No autonomous sequence execution is enabled by the context phase. Tool routing only ranks supplied descriptions and returns `executed: false`.
+No autonomous sequence execution is enabled by the context or memory phases. Tool routing only ranks supplied descriptions and returns `executed: false`; memory snapshots do not automatically resume workflows.
 
 ## 13. Final objective
 

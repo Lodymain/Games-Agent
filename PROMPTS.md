@@ -63,8 +63,8 @@ requested; return the artifact URL and frame metadata.
 ## Compact agent-tool discovery
 
 ```text
-Call GET /api/tools/prompt?category=3d, sprites, language, web, code, context, or
-database before using a tool. Use only the relevant tool names and return compact JSON.
+Call GET /api/tools/prompt?category=3d, sprites, language, web, code, context,
+database, or memory before using a tool. Use only the relevant tool names and return compact JSON.
 Do not repeat full schemas or send unrelated conversation context.
 ```
 
@@ -99,8 +99,27 @@ profiles, prompt compilation, budgets, deduplication, extractive summaries,
 and section management. Send only the required text or fragments.
 SemanticDiff is lexical, not model-based semantic equivalence. SmartSummarizer
 is extractive, not generative. Review quality.warnings before using output.
-These tools do not persist memory, access local files, execute code, or perform
+These context tools do not persist memory, access local files, execute code, or perform
 autonomous workflows. See ROADMAP.md for pending capabilities.
+```
+
+## Compact persistent memory and knowledge
+
+```text
+Use memory.vault for persistent SQLite records, memory.search for compact
+keyword/synonym/heuristic results, memory.update for metadata merges, and
+memory.clean for dry-run cleaning candidates. Deletion through memory.clean
+requires apply:true and confirmed:true. Use memory.snapshot to save, list,
+retrieve, or delete versioned JSON task state; action:get with version reads
+an older snapshot.
+
+Use knowledge.graph for entities, relations, neighborhoods, and entity search.
+Use knowledge.extract only with supplied documents, conversations, or HTML;
+it makes no network request and uses local heuristics, not generative AI or
+embeddings. Prefer snippets and graph summaries to reduce token use. The vault
+is not encrypted and does not provide authenticated multi-tenant access control.
+Never put database paths or connection strings in tool arguments; configure
+XZARVON_MEMORY_DB in the trusted runtime environment instead.
 ```
 
 ## Compact database and multi-language tools

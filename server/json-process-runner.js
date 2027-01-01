@@ -11,7 +11,14 @@ export function processError(message, code, statusCode = 502) {
   return error;
 }
 
-export function runJsonProcess({ command, args = [], input, timeoutMs = DEFAULT_TIMEOUT_MS, env = process.env }) {
+export function runJsonProcess({
+  command,
+  args = [],
+  input,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  env = process.env,
+  maxOutputCharacters = MAX_OUTPUT_CHARACTERS,
+}) {
   return new Promise((resolve, reject) => {
     const inputText = typeof input === "string" ? input : JSON.stringify(input);
     if (inputText.length > MAX_INPUT_CHARACTERS) {
@@ -45,7 +52,7 @@ export function runJsonProcess({ command, args = [], input, timeoutMs = DEFAULT_
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
-      if (stdout.length > MAX_OUTPUT_CHARACTERS) {
+      if (stdout.length > maxOutputCharacters) {
         child.kill("SIGKILL");
         finish(processError("Isolated process returned too much data.", "PROCESS_OUTPUT_LIMIT"));
       }

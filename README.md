@@ -1,6 +1,6 @@
 # VoiceForge
 
-VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, and includes deterministic context/token optimization tools. Video generation is not part of this project.
+VoiceForge is an English, agent-ready creative studio for Claude Code and other AI agents. It turns agent narration into downloadable **WAV** and **MP3** audio, provides original tools for explicit 3D mesh data and pixel sprites, offers authorized web navigation with compact, token-aware extraction, provides static analysis tools for Python, JavaScript, and TypeScript, includes deterministic context/token optimization tools, and adds persistent SQLite-backed memory and knowledge tools. Video generation is not part of this project.
 
 The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio server, token-aware narration, web and context planning, quality checks, creative briefs, reusable recipes, and Claude Code skills. The application code and documentation are in English. See [ROADMAP.md](ROADMAP.md) for the complete requested capability list and its implementation status.
 
@@ -63,12 +63,21 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 - Fourteen `context.*` tools cover SmartContext, DiffAnswer, ContextRecall, ToolRouter, JSONShrink, TokenProfiler, PromptCompiler, ContextBudget, SemanticDiff, ResponseCompressor, PromptOptimizer, ContextDeduplicator, SmartSummarizer, and ContextManager;
 - These phase-one tools are deterministic and stateless; semantic similarity and summaries are explicitly heuristic/extractive, not generative AI or proof of meaning preservation;
-- They do not persist memory, access local files, execute code, or call external services; review `quality.warnings` before using compressed output;
-- The complete roadmap, including pending persistent databases, multimedia, workflow, and HUB capabilities, is tracked in [ROADMAP.md](ROADMAP.md).
+- The context tools themselves do not persist memory, access local files, execute code, or call external services; review `quality.warnings` before using compressed output;
+- The complete roadmap, including pending external capabilities, multimedia, workflow, and HUB capabilities, is tracked in [ROADMAP.md](ROADMAP.md).
+
+### Persistent memory and knowledge tools
+
+- Seven `memory.*`/`knowledge.*` tools cover MemoryVault, MemorySearch, MemoryUpdater, MemoryCleaner, StateSnapshot, KnowledgeGraph, and KnowledgeExtractor;
+- `memory.vault` persists records in SQLite, deduplicates exact normalized text, returns compact list/search results, and supports optional namespace scoping;
+- `memory.search` uses local keyword/synonym/vector-like heuristics rather than an external embedding model; `knowledge.extract` processes supplied text/HTML without making network requests;
+- `memory.clean` is a dry-run by default and deletion requires both `apply:true` and `confirmed:true`; `memory.snapshot` supports latest and historical JSON state versions;
+- The default database is `output/xzarvon/memory.sqlite`; set `XZARVON_MEMORY_DB` in the trusted server environment to choose another location. Tool arguments cannot provide paths or connection strings;
+- These tools do not provide encryption, authenticated multi-tenant access control, generative extraction, automatic retention policies, or real PostgreSQL-backed memory storage. See [ROADMAP.md](ROADMAP.md) for the remaining limits.
 
 ### Agent workflows
 
-- Forty-two MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, tool discovery, and compact agent prompts;
+- Forty-nine MCP tools covering audio, mesh, sprites, language, authorized web workflows, multi-language analysis, SQLite/PostgreSQL adapters, context optimization, persistent memory/knowledge, tool discovery, and compact agent prompts;
 - A generic creative-tools CLI for calling any registered tool with JSON;
 - Compact tool prompts and category discovery that avoid repeatedly sending full schemas;
 - Stable artifact URLs and local file paths instead of forcing base64 through an agent context;
@@ -77,7 +86,7 @@ The repository includes a browser studio, an HTTP API, two CLIs, an MCP stdio se
 
 ## Quick start
 
-Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast` and `db.sqlite`; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
+Requirements: Node.js 20.19 or newer (the secure HTML parser dependency requires this Node release). Python 3 is required for `code.python_ast`, `db.sqlite`, and the persistent `memory.*`/`knowledge.*` tools; JavaScript and TypeScript analysis use the bundled npm parser. The TypeScript PostgreSQL adapter uses the installed `tsx` runtime. Rust/Cargo or `XZARVON_RUST_BIN` is required only for `code.rust_metrics`; PostgreSQL requires `XZARVON_POSTGRES_URL` only for `db.postgres`. See [ROADMAP.md](ROADMAP.md) for the remaining phased capabilities.
 
 ```bash
 npm install
@@ -129,7 +138,7 @@ Use `node cli/index.js --help` for all options. The default provider is `mespeak
 
 ## Creative-tools CLI
 
-List registered mesh, sprite, language, web, code, context, and database tools:
+List registered mesh, sprite, language, web, code, context, database, and memory tools:
 
 ```bash
 node cli/tools.js tools
@@ -138,6 +147,7 @@ node cli/tools.js tools --category web
 node cli/tools.js tools --category code
 node cli/tools.js tools --category context
 node cli/tools.js tools --category database
+node cli/tools.js tools --category memory
 node cli/tools.js prompt --category 3d
 ```
 
@@ -187,6 +197,19 @@ Create and query an isolated in-memory SQLite database:
 
 ```bash
 node cli/tools.js call db.sqlite '{"operations":[{"sql":"create table notes(id integer primary key, body text)"},{"sql":"insert into notes(body) values (?)","params":["hello"]},{"sql":"select * from notes"}]}'
+```
+
+Persist and search a memory (Python 3 required; the database path comes only from `XZARVON_MEMORY_DB` or the default output directory):
+
+```bash
+node cli/tools.js call memory.vault '{"action":"put","namespace":"demo","text":"SQLite stores agent memory."}'
+node cli/tools.js call memory.search '{"namespace":"demo","query":"base de dados","limit":5}'
+```
+
+Extract supplied HTML without fetching a URL:
+
+```bash
+node cli/tools.js call knowledge.extract '{"namespace":"demo","documents":[{"title":"Decision","html":"<p>Important: use SQLite for memory.</p>"}]}'
 ```
 
 For a multi-step login session, use the MCP or HTTP server so the in-memory session ID remains available between calls. `web.login` also accepts `url` for a one-shot CLI request. The `call` command reads JSON from an argument, `--input`, or stdin. Without `--output`, it prints compact metadata; binary data is not printed into the terminal. See `recipes/README.md` for ready-to-use inputs.
@@ -355,6 +378,16 @@ See [ROADMAP.md](ROADMAP.md) for the full capability plan and the limits of each
 
 Database tools use the same endpoint. `db.sqlite` is memory-only; `db.postgres` requires `authorized:true` and the runtime environment variable `XZARVON_POSTGRES_URL`, and never accepts a connection string in tool arguments.
 
+Persistent memory uses the same generic endpoint and the Python bridge:
+
+```bash
+curl -X POST http://localhost:8000/api/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"memory.vault","arguments":{"action":"put","namespace":"demo","text":"Persistent agent memory."}}'
+```
+
+List/search return compact snippets; request full text explicitly with `memory.vault` `action:get`. Memory database paths and connection strings are not accepted in tool arguments. Review the roadmap before treating the vault as an encrypted or authenticated multi-tenant store.
+
 ### Creative brief
 
 ```bash
@@ -394,7 +427,8 @@ The server exposes:
 - `code.python_ast`, `code.javascript_ast`, `code.typescript_ast`, and `code.rust_metrics` for static Python, JavaScript/JSX, TypeScript/TSX, and Rust source analysis;
 - `db.sqlite` and `db.postgres` for isolated SQLite and authorized PostgreSQL workflows;
 - Fourteen `context.*` tools for deterministic context compaction, diffing, recall over supplied fragments, routing, JSON shrinking, profiling, prompt compilation, budgeting, deduplication, summarization, and section management;
-- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, and `database`).
+- Seven `memory.*`/`knowledge.*` tools for persistent SQLite memory, heuristic search/update/cleaning, versioned snapshots, knowledge graphs, and local extraction;
+- `list_agent_tools` and `get_agent_prompt` for compact discovery (categories: `3d`, `sprites`, `language`, `web`, `code`, `context`, `database`, and `memory`).
 
 Binary creative artifacts are returned as local paths, URIs, and metadata rather than large base64 strings. See `mcp/server.js` for the JSON-RPC schemas.
 
@@ -415,7 +449,7 @@ For web research, fetch once and return extracted text plus only the links/forms
 
 For programming-language tools, send source only to the relevant static parser and return diagnostics plus a small symbol summary. Do not paste the full source back into the agent context unless a specific review requires it. The code tools cap symbols and diagnostics and explicitly report syntax review needs.
 
-For context tools, send only the text or supplied fragments needed for the current task. Return compact output plus `quality.warnings`; do not treat lexical similarity as semantic proof or an extractive summary as a generative summary. The full roadmap distinguishes implemented tools from pending capabilities.
+For context tools, send only the text or supplied fragments needed for the current task. Return compact output plus `quality.warnings`; do not treat lexical similarity as semantic proof or an extractive summary as a generative summary. For memory, prefer `memory.search` snippets and graph summaries instead of repeatedly returning full records; use `memory.vault` `action:get` only when the full record is needed. The full roadmap distinguishes implemented tools from pending capabilities.
 
 Token counts are character-based estimates, not provider billing. Actual savings depend on the model, provider, cache behavior, and workflow. The project does not promise a fixed percentage or require simplistic output. Compact context is a way to preserve useful detail with less noise, not a substitute for reviewing sources.
 
@@ -459,7 +493,7 @@ VoiceForge does not relicense third-party works. If you redistribute a combined 
 ## Project structure
 
 ```text
-server/       HTTP server, audio providers, mesh/sprite engines, web/code/context/database adapters, planning, and shared tools
+server/       HTTP server, audio providers, mesh/sprite engines, web/code/context/database/memory adapters, planning, and shared tools
 rust/         Dependency-free Rust static metrics core and Cargo configuration
 cli/          Narration CLI and generic creative-tools CLI
 mcp/          Model Context Protocol stdio server
@@ -483,6 +517,6 @@ licenses/     Third-party license texts
 - Web sessions are in memory only; closing a session does not log out the remote site. Keep session IDs private and use a trusted local/server deployment.
 - Code tools perform static parsing only. They do not execute source, type-check projects, run tests, or replace security review; `code.python_ast` requires Python 3.
 - Context tools are deterministic heuristics. SemanticDiff is lexical rather than model-based semantic equivalence, and SmartSummarizer is extractive rather than generative; review warnings before relying on either.
-- SQLite tools are memory-only; file-backed SQLite and persistent PostgreSQL deployment require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
-- Persistent memory, general code execution, autonomous browser control, local-file tools, workflows, and the complete XZARVON HUB remain pending in [ROADMAP.md](ROADMAP.md).
+- `db.sqlite` is memory-only. The separate memory bridge provides file-backed SQLite persistence; general file-backed database administration and a live PostgreSQL deployment still require separate configuration and review. `code.rust_metrics` needs a Rust toolchain or compiled binary, and its function count is lexical rather than a full parser.
+- Memory search/extraction are local heuristics, not embeddings or generative AI. The vault is not encrypted and does not provide authenticated multi-tenant access control. General code execution, autonomous browser control, local-file tools, workflows, and the complete XZARVON HUB remain pending in [ROADMAP.md](ROADMAP.md).
 - Token metrics are estimates and should be verified with the provider you use.
