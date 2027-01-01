@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { createSprite, encodePng, setPixel } from "../server/sprite.js";
 
 export function group1Sprite() {
@@ -81,4 +82,15 @@ export const GROUP1_MEDIA_CASES = {
   "image.diff": { left: group1Png(), right: group1Png() },
   "video.metadata": { video: group1Mp4().toString("base64") },
   "color.extract": { png: group1Png(), maxColors: 8 },
+};
+
+const webhookBody = "{\"ok\":true}";
+const webhookTimestamp = "2027-01-01T00:00:00.000Z";
+const webhookSignature = `sha256=${createHmac("sha256", "test-secret").update(`${webhookTimestamp}.${webhookBody}`).digest("hex")}`;
+
+export const GROUP1_TEXT_CASES = {
+  "qr.forge": { text: "HELLO", format: "text", version: 1, errorCorrection: "L" },
+  "subtitle.tools": { action: "convert", text: "1\n00:00:00,000 --> 00:00:02,000\nHello\n", to: "vtt" },
+  "schedule.engine": { expression: "*/15 9-17 * * MON-FRI", from: "2027-01-01T09:00:00.000Z", count: 3 },
+  "webhook.manager": { action: "verify", body: webhookBody, secret: "test-secret", signature: webhookSignature, eventId: "event-1", timestamp: webhookTimestamp, now: webhookTimestamp },
 };

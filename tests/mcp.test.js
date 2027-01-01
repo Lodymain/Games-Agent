@@ -8,7 +8,7 @@ test("MCP server lists tools", async () => {
     id: 1,
     method: "tools/list",
   });
-  assert.equal(response.result.tools.length, 97);
+  assert.equal(response.result.tools.length, 101);
   const speechTool = response.result.tools.find((tool) => tool.name === "synthesize_speech");
   assert.ok(speechTool);
   assert.ok(speechTool.inputSchema.properties.bitrate.enum.includes(128));
